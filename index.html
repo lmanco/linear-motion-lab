@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linear Motion Lab</title>
+<meta name="description" content="A greybox Tales-style action battle engine with editable frame data.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="band">
+<div class="top"><h1>Linear Motion Lab</h1><p>A greybox Tales-style battle engine. Base chain into artes into an arcane arte, with every number editable below. Click the arena, then play.</p></div>
+
+<div class="arena" id="arena"><canvas id="cv" tabindex="0" aria-label="Battle arena. Keyboard: A and D move, Space jumps, J attacks, K uses an arte, U an arcane arte, L guards."></canvas><div class="pz">Paused. <kbd>P</kbd> resumes, <kbd>O</kbd> steps one frame</div></div>
+<div class="touch" id="touch"><div class="pad"><button data-k="w" aria-label="Up">↑</button><button data-k="a" aria-label="Left">←</button><button data-k="s" aria-label="Down">↓</button><button data-k="d" aria-label="Right">→</button></div><div class="btns"><button data-k="l">Guard</button><button data-k=" ">Jump</button><button data-k="j">Attack</button><button data-k="k">Arte</button><button data-k="u">Arcane</button><button data-k="p">Pause</button></div></div>
+
+<div class="grid">
+<section class="card"><h2>Readout</h2>
+<dl class="ro"><dt>Move</dt><dd id="rMove">Neutral</dd><dt>Frame</dt><dd id="rFrame">—</dd><dt>Phase</dt><dd id="rPhase">—</dd><dt>Cancel window</dt><dd id="rCancel">—</dd><dt>TP</dt><dd id="rTp">100</dd><dt>Last combo</dt><dd id="rLast">—</dd><dt>Best</dt><dd id="rBest">—</dd></dl>
+<div class="leg"><span><i style="background:var(--st)"></i>Startup</span><span><i style="background:var(--act)"></i>Active</span><span><i style="background:var(--rc)"></i>Recovery</span><span><i style="background:var(--cn)"></i>Cancel open</span><span><i style="background:#fff"></i>Invulnerable</span><span><i style="background:var(--gd)"></i>Guard</span></div>
+</section>
+<section class="card"><h2>Controls</h2>
+<ul class="ctl">
+<li><span>Move</span><span><kbd>A</kbd> <kbd>D</kbd> or arrows</span></li>
+<li><span>Jump</span><span><kbd>Space</kbd></span></li>
+<li><span>Base attack chain</span><span><kbd>J</kbd> ×3</span></li>
+<li><span>Arte (aim with up or down)</span><span><kbd>K</kbd> · <kbd>W</kbd>+<kbd>K</kbd> · <kbd>S</kbd>+<kbd>K</kbd></span></li>
+<li><span>Arcane arte</span><span><kbd>U</kbd></span></li>
+<li><span>Guard, then back to backstep</span><span><kbd>L</kbd> + back</span></li>
+<li><span>Pause, step, reset</span><span><kbd>P</kbd> <kbd>O</kbd> <kbd>R</kbd></span></li>
+</ul>
+<p class="note">A gamepad works too: A jump, X attack, B arte, Y arcane, shoulders guard. Try J J J, then ↑K, then U.</p>
+</section>
+<section class="card"><h2>Lab settings</h2>
+<div class="opts">
+<label><input type="checkbox" id="oBox">Show hitboxes <kbd>H</kbd></label>
+<label><input type="checkbox" id="oSlow">Half speed</label>
+<label><input type="checkbox" id="oWhiff">Cancel on whiff</label>
+<label><input type="checkbox" id="oArc" checked>Arcane artes only from an arte</label>
+<label><input type="checkbox" id="oMute">Mute</label>
+</div>
+<div class="row"><label for="oMode">Dummy</label><select id="oMode"><option value="stand">Stands</option><option value="guard">Guards</option><option value="swing">Swings back</option></select><button id="bPause">Pause</button><button id="bReset">Reset</button></div>
+</section>
+</div>
+
+<section class="card sheet"><div class="shd"><h2>Move data</h2><button id="bData">Reset to defaults</button></div>
+<p class="note">Frames at 60 per second. Edits apply on the next swing and are kept in this browser. Hitstop scales with damage; air juggles get heavier as the combo grows.</p>
+<div class="scroll"><table><thead><tr><th>Move</th><th>Input</th><th>Tier</th><th>Startup</th><th>Active</th><th>Recovery</th><th>Damage</th><th>Hitstun</th><th>TP</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+<p class="note">Not here yet: Free Run off the line, an enemy with real AI, party members. <a href="https://github.com/lmanco/linear-motion-lab">Source on GitHub</a>.</p>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

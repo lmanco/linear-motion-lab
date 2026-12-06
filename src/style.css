@@ -1,0 +1,44 @@
+/* VOICE: playful lab; a fighting-game training mode for a Tales-style battle
+   IDEA: the training room: grid wall, floor ruler, frame meter, editable frame data
+   PICTURE: the live arena, greybox capsules fighting on one line
+   COLOUR and TYPE: night-arena plum, player sky blue, dummy clay, pink active frames; Saira Semi Condensed
+   LAYOUT: modest title, arena full width, readout + controls + settings, then the move data sheet */
+:root{color-scheme:dark;--bg:#16141c;--pan:#211e2a;--line:#363044;--ink:#eee9f3;--mute:#a69fb5;--p:#64b5ff;--d:#f08a5d;--act:#ff4d7e;--st:#3fcf9b;--rc:#7c85ff;--cn:#ffcf5a;--gd:#7fd8ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Saira Semi Condensed",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px);max-width:1240px;margin:0 auto}
+button,select{font:inherit;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mute)}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--cn);outline-offset:2px}
+kbd{font:600 14px/1 "Saira Semi Condensed",sans-serif;background:var(--bg);border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:3px 7px;white-space:nowrap}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:end;justify-content:space-between;padding-bottom:14px}.top h1{font-size:clamp(32px,4vw,46px)}.top p{margin:0;color:var(--mute);max-width:62ch}
+.arena{position:relative;border-radius:14px;overflow:hidden;background:#14111b;box-shadow:0 0 0 1px var(--line),0 24px 60px -24px #000}
+#cv{display:block;width:100%;aspect-ratio:16/9;outline:none;touch-action:none}
+.pz{position:absolute;inset:0;display:none;place-items:center;background:#0e0b13b0;font-size:clamp(18px,3vw,28px);font-weight:700;pointer-events:none;text-align:center;padding:16px}
+.arena.p .pz{display:grid}
+.touch{display:none;grid-template-columns:auto minmax(0,1fr);gap:14px;margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:none}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+.pad button{padding:0;font-size:20px}.pad [data-k=w]{grid-area:1/2}.pad [data-k=a]{grid-area:2/1}.pad [data-k=s]{grid-area:2/2}.pad [data-k=d]{grid-area:2/3}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.btns button{padding:0 6px}
+@media (pointer:coarse){.touch{display:grid}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin-top:16px}
+.card{background:var(--pan);border-radius:12px;padding:16px 18px}
+.card h2{font-size:21px;margin-bottom:10px}
+.ro{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0}.ro dt{color:var(--mute)}.ro dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-top:12px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.ctl{list-style:none;margin:0;padding:0;display:grid;gap:7px}.ctl li{display:flex;justify-content:space-between;gap:10px;align-items:center}.ctl span:last-child{text-align:right}
+.opts{display:grid;gap:4px}.opts label{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--act);flex:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.note{color:var(--mute);font-size:15px;margin:8px 0 0}
+.sheet{margin-top:14px}.sheet table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:720px}
+.sheet th,.sheet td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.sheet th:nth-child(-n+3),.sheet td:nth-child(-n+3){text-align:left}
+.sheet th{color:var(--mute);font-weight:600;font-size:15px}
+.sheet input{width:4.4em;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 6px;text-align:right}
+.tier{font-size:14px;padding:2px 9px;border-radius:99px;background:var(--line)}.t1{background:#4a3d1a;color:var(--cn)}.t2{background:#4d1f33;color:#ff8fb0}
+.shd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+a{color:var(--cn)}

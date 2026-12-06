@@ -1,0 +1,109 @@
+import { DEFAULT_MOVES, EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey, type MoveId } from '../data/moves';
+import { clearMoves, loadMoves, saveMoves } from '../data/storage';
+import type { Game } from '../engine/game';
+import type { DummyMode, Options } from '../engine/types';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const PHASE_NAMES = { s: 'Startup', a: 'Active', r: 'Recovery' } as const;
+const STATE_NAMES = { free: 'Neutral', guard: 'Guard', back: 'Backstep', hit: 'Hitstun', move: '' } as const;
+
+export interface PanelHooks {
+  togglePause(): void;
+  reset(): void;
+}
+
+/** The HTML around the arena: readout, lab settings and the editable move table. */
+export class Panel {
+  private canvas = $<HTMLCanvasElement>('cv');
+  private out = {
+    move: $('rMove'), frame: $('rFrame'), phase: $('rPhase'), cancel: $('rCancel'),
+    tp: $('rTp'), last: $('rLast'), best: $('rBest'),
+  };
+
+  constructor(private g: Game, hooks: PanelHooks) {
+    const opt = g.opt;
+    const bind = (id: string, key: keyof Omit<Options, 'mode'>) => {
+      const el = $<HTMLInputElement>(id);
+      el.checked = opt[key];
+      el.addEventListener('change', () => {
+        opt[key] = el.checked;
+        this.refocus();
+      });
+    };
+    bind('oBox', 'box');
+    bind('oSlow', 'slow');
+    bind('oWhiff', 'whiff');
+    bind('oArc', 'arcReq');
+    bind('oMute', 'mute');
+    const mode = $<HTMLSelectElement>('oMode');
+    mode.addEventListener('change', () => {
+      opt.mode = mode.value as DummyMode;
+      g.d.cd = 0;
+      this.refocus();
+    });
+    $('bPause').addEventListener('click', () => {
+      hooks.togglePause();
+      this.refocus();
+    });
+    $('bReset').addEventListener('click', () => {
+      hooks.reset();
+      this.refocus();
+    });
+    $('bData').addEventListener('click', () => {
+      clearMoves();
+      g.moves = loadMoves();
+      this.renderTable();
+    });
+    $('tb').addEventListener('input', (e) => this.onEdit(e.target as HTMLInputElement));
+    this.renderTable();
+  }
+
+  setPaused(paused: boolean): void {
+    document.getElementById('arena')?.classList.toggle('p', paused);
+    $('bPause').textContent = paused ? 'Resume' : 'Pause';
+  }
+
+  syncHitboxToggle(): void {
+    $<HTMLInputElement>('oBox').checked = this.g.opt.box;
+  }
+
+  /** Called every rendered frame. */
+  readout(): void {
+    const g = this.g;
+    const p = g.p;
+    const m = p.st === 'move' ? p.mv : null;
+    this.out.move.textContent = m ? m.name : p.air && p.st === 'free' ? 'Airborne' : STATE_NAMES[p.st];
+    this.out.frame.textContent = m ? `${p.mf} / ${totalFrames(m)}` : '—';
+    this.out.phase.textContent = m ? PHASE_NAMES[phaseOf(m, p.mf)] : p.st === 'back' && p.inv > 0 ? 'Invulnerable' : '—';
+    this.out.cancel.textContent = !m ? '—' : g.cancelOpen() ? 'Open' : p.conf || g.opt.whiff ? 'Closed' : 'Needs a hit';
+    this.out.tp.textContent = String(Math.floor(p.tp));
+    this.out.last.textContent = g.lastCombo ? `${g.lastCombo.hits} hits, ${g.lastCombo.dmg} damage` : '—';
+    this.out.best.textContent = g.best ? `${g.best} damage` : '—';
+  }
+
+  private refocus(): void {
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  private renderTable(): void {
+    const t = this.g.moves;
+    $('tb').innerHTML = DEFAULT_MOVES.map(({ id }) => {
+      const m = t[id];
+      const cells = EDITABLE.map(
+        (k) => `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${m[k]}" aria-label="${m.name} ${k}"></td>`,
+      ).join('');
+      return `<tr><td>${m.name}</td><td>${m.inp}</td><td><span class="tier t${m.tier}">${TIER_NAMES[m.tier]}</span></td>${cells}</tr>`;
+    }).join('');
+  }
+
+  private onEdit(el: HTMLInputElement): void {
+    const id = el.dataset.id as MoveId | undefined;
+    const k = el.dataset.k as EditableKey | undefined;
+    if (!id || !k || !this.g.moves[id]) return;
+    const v = Math.round(Number(el.value));
+    if (!Number.isFinite(v)) return;
+    this.g.moves[id][k] = Math.max(minFor(k), Math.min(999, v));
+    saveMoves(this.g.moves);
+  }
+}
