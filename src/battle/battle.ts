@@ -1,0 +1,261 @@
+import type { CharacterDef, EnemyDef } from '../data/defs';
+import { phaseOf, type MoveTable } from '../data/moves';
+import type { Sfx } from '../engine/audio';
+import {
+  BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, STAGE_L, STAGE_MARGIN, STAGE_R, TRAINING_TP_REGEN,
+} from '../engine/constants';
+import { hurtbox, overlaps, projectileBox } from '../engine/geometry';
+import { Rng } from '../engine/rng';
+import type {
+  ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, TrainingSettings,
+} from '../engine/types';
+import type { Controller } from '../control/intent';
+import { tryAct } from './actions';
+import { createFighter, type Fighter } from './fighter';
+import { strike } from './hits';
+import { stepFighter } from './motion';
+
+const METER_LENGTH = 120;
+
+export interface BattleSetup {
+  party: { char: CharacterDef; name: string; x: number }[];
+  enemies: { char: EnemyDef; x: number }[];
+  /** Training room rules: TP and HP regen for the party. */
+  training: boolean;
+}
+
+/** Hands out a controller for each fighter when the battle (re)starts. */
+export type ControllerFactory = (f: Fighter, b: Battle) => Controller;
+
+/** All battle state, advanced one 60 fps frame per update(). */
+export class Battle {
+  fighters: Fighter[] = [];
+  /** The party member the player drives. */
+  controlled!: Fighter;
+  private controllers = new Map<number, Controller>();
+  /** Frames simulated, not counting hitstop. */
+  frame = 0;
+  /** Hitstop frames left: the whole battle freezes. */
+  stop = 0;
+  shake = 0;
+  /** Arcane camera zoom frames left, and who it zooms on. */
+  zoom = 0;
+  zoomOn: Fighter | null = null;
+  /** Party combo: hits on enemies while at least one is in hitstun. */
+  combo: Combo = { hits: 0, dmg: 0 };
+  lastCombo: Combo | null = null;
+  best = 0;
+  comboShow = 0;
+  message: { text: string; f: number } | null = null;
+  particles: Particle[] = [];
+  numbers: DamageNumber[] = [];
+  projectiles: Projectile[] = [];
+  meter: MeterCode[] = [];
+  rng = new Rng(1);
+
+  constructor(
+    public moves: MoveTable,
+    public opt: LabOptions,
+    public training: TrainingSettings,
+    public sfx: Sfx,
+    private setup: BattleSetup,
+    private makeController: ControllerFactory,
+  ) {
+    this.reset();
+  }
+
+  reset(): void {
+    let uid = 1;
+    this.fighters = [
+      ...this.setup.party.map((p) => createFighter(uid++, p.char, 'party', p.name, p.x)),
+      ...this.setup.enemies.map((e) => createFighter(uid++, e.char, 'enemy', e.char.name, e.x)),
+    ];
+    this.controlled = this.fighters[0];
+    for (const f of this.fighters) f.target = this.nearestOpponent(f)?.uid ?? null;
+    this.controllers.clear();
+    for (const f of this.fighters) this.controllers.set(f.uid, this.makeController(f, this));
+    this.projectiles.length = 0;
+    this.particles.length = 0;
+    this.numbers.length = 0;
+    this.combo = { hits: 0, dmg: 0 };
+    this.stop = 0;
+    this.zoom = 0;
+    this.zoomOn = null;
+    this.rng = new Rng(1);
+  }
+
+  get isTraining(): boolean {
+    return this.setup.training;
+  }
+
+  byUid(uid: number | null): Fighter | undefined {
+    return uid === null ? undefined : this.fighters.find((f) => f.uid === uid);
+  }
+
+  opponents(f: Fighter): Fighter[] {
+    return this.fighters.filter((o) => o.team !== f.team);
+  }
+
+  nearestOpponent(f: Fighter): Fighter | undefined {
+    let best: Fighter | undefined;
+    for (const o of this.opponents(f)) if (!best || Math.abs(o.x - f.x) < Math.abs(best.x - f.x)) best = o;
+    return best;
+  }
+
+  /** The fighter f faces and aims at. */
+  targetOf(f: Fighter): Fighter | undefined {
+    return this.byUid(f.target) ?? this.nearestOpponent(f);
+  }
+
+  note(text: string): void {
+    this.message = { text, f: 70 };
+  }
+
+  /** Records a button press in a fighter's input buffer. */
+  queue(f: Fighter, act: ActionKind, dir: Aim = null): void {
+    f.buffer = { act, dir, t: this.frame };
+  }
+
+  /** True while f's current move can be cancelled into a higher tier (or its chain follow-up). */
+  cancelOpen(f: Fighter): boolean {
+    const m = f.mv;
+    if (f.st !== 'move' || !m || phaseOf(m, f.mf) === 's') return false;
+    if (!(f.conf || this.opt.whiff)) return false;
+    return f.mf <= m.s + m.a + Math.ceil(m.r * CANCEL_RECOVERY_FRACTION);
+  }
+
+  /** A fighter left hitstun or landed from a juggle: the party combo ends once no enemy is still in hitstun. */
+  leftHitstun(f: Fighter): void {
+    if (f.team === 'enemy' && !this.fighters.some((e) => e.team === 'enemy' && e.st === 'hit')) this.endCombo();
+  }
+
+  endCombo(): void {
+    if (this.combo.hits > 0) {
+      this.lastCombo = { ...this.combo };
+      this.best = Math.max(this.best, this.combo.dmg);
+      this.comboShow = 100;
+    }
+    this.combo = { hits: 0, dmg: 0 };
+  }
+
+  spark(x: number, y: number, c: string, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = this.rng.next() * Math.PI * 2;
+      const s = 3 + this.rng.next() * 7;
+      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 16 + this.rng.next() * 8, ml: 24, c });
+    }
+    this.particles.push({ ring: true, x, y, vx: 0, vy: 0, r: 8, l: 14, ml: 14, c });
+  }
+
+  dust(x: number): void {
+    for (let i = 0; i < 10; i++)
+      this.particles.push({ x: x + (this.rng.next() - 0.5) * 50, y: GROUND_Y - 2, vx: (this.rng.next() - 0.5) * 4, vy: -this.rng.next() * 2.5, l: 20, ml: 20, c: '#8d84a0' });
+  }
+
+  update(): void {
+    if (this.stop > 0) {
+      this.stop--;
+      this.shake *= 0.9;
+      return;
+    }
+    this.frame++;
+    for (const f of this.fighters) this.controllers.get(f.uid)?.think(this, f);
+    for (const f of this.fighters) {
+      if (f.buffer && this.frame - f.buffer.t > BUFFER_FRAMES) f.buffer = null;
+      if (f.buffer && tryAct(this, f, f.buffer)) f.buffer = null;
+    }
+    for (const f of this.fighters) stepFighter(this, f);
+    this.updateProjectiles();
+    this.separate();
+    this.updateEffects();
+    this.pushMeter();
+
+    if (this.isTraining)
+      for (const f of this.fighters)
+        if (f.team === 'party' && f.st !== 'move') f.tp = Math.min(f.char.stats.tp, f.tp + TRAINING_TP_REGEN);
+    if (this.zoom > 0) this.zoom--;
+    if (this.message && --this.message.f <= 0) this.message = null;
+    if (this.comboShow > 0) this.comboShow--;
+    this.shake *= 0.85;
+  }
+
+  private updateProjectiles(): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const q = this.projectiles[i];
+      q.x += q.vx;
+      q.life--;
+      if (!q.hit) {
+        for (const d of this.fighters) {
+          if (d.team === q.team || d.st === 'down' || d.inv > 0) continue;
+          if (!overlaps(projectileBox(q.x, q.y), hurtbox(d, d.char.body))) continue;
+          q.hit = true;
+          q.life = 0;
+          const owner = this.byUid(q.owner);
+          if (owner) strike(this, owner, d, q.move, Math.sign(q.vx), null, q.x, q.y, q.mid === owner.mid);
+          break;
+        }
+      }
+      if (q.life <= 0 || q.x < STAGE_L - 40 || q.x > STAGE_R + 40) this.projectiles.splice(i, 1);
+    }
+  }
+
+  /**
+   * Keeps grounded opponents from overlapping and everyone inside the stage.
+   * The enemy moves half the overlap and the party member is placed at the
+   * full gap, as in the original one-on-one lab. Allies pass through each other.
+   */
+  private separate(): void {
+    const clamp = (f: Fighter) => {
+      const m = STAGE_MARGIN[f.team];
+      f.x = Math.max(STAGE_L + m, Math.min(STAGE_R - m, f.x));
+    };
+    for (const e of this.fighters) if (e.team === 'enemy') clamp(e);
+    for (const p of this.fighters) {
+      if (p.team !== 'party') continue;
+      for (const e of this.fighters) {
+        if (e.team !== 'enemy' || p.air || e.air || e.st === 'down') continue;
+        const dx = e.x - p.x;
+        const s = dx >= 0 ? 1 : -1;
+        const o = BODY_GAP - Math.abs(dx);
+        if (o > 0) {
+          e.x += (s * o) / 2;
+          clamp(e);
+          p.x = e.x - s * BODY_GAP;
+        }
+      }
+      clamp(p);
+    }
+  }
+
+  private updateEffects(): void {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const q = this.particles[i];
+      if (q.ring) q.r = (q.r ?? 0) + 4;
+      else {
+        q.x += q.vx;
+        q.y += q.vy;
+        q.vx *= 0.86;
+        q.vy *= 0.86;
+      }
+      if (--q.l <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.numbers.length - 1; i >= 0; i--) {
+      this.numbers[i].y -= 1.1;
+      if (--this.numbers[i].t <= 0) this.numbers.splice(i, 1);
+    }
+  }
+
+  /** Frame meter for the controlled fighter. */
+  private pushMeter(): void {
+    const p = this.controlled;
+    let code: MeterCode = 'i';
+    if (p.st === 'move' && p.mv) {
+      const ph = phaseOf(p.mv, p.mf);
+      code = ph === 'r' ? (this.cancelOpen(p) ? 'c' : 'r') : ph;
+    } else if (p.st === 'back') code = p.inv > 0 ? 'v' : 'r';
+    else if (p.st === 'hit' || p.st === 'down') code = 'h';
+    else if (p.st === 'guard' || p.st === 'blk') code = 'g';
+    this.meter.push(code);
+    if (this.meter.length > METER_LENGTH) this.meter.shift();
+  }
+}

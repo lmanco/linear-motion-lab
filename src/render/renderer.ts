@@ -1,7 +1,7 @@
+import type { Battle } from '../battle/battle';
+import type { Fighter } from '../battle/fighter';
 import { phaseOf } from '../data/moves';
-import { dummySwingActive, dummySwingBox } from '../entities/dummy';
-import { DUMMY, GROUND_Y, H, HP_MAX, STAGE_L, STAGE_R, TP_MAX, W } from '../engine/constants';
-import type { Game } from '../engine/game';
+import { GROUND_Y, H, STAGE_L, STAGE_R, W } from '../engine/constants';
 import { hitbox, hurtbox, projectileBox } from '../engine/geometry';
 import type { Body, MeterCode } from '../engine/types';
 
@@ -31,13 +31,12 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  draw(g: Game): void {
+  draw(g: Battle): void {
     const cx = this.ctx;
-    const { p, d } = g;
-    const zooming = g.zoom > 0;
-    this.camZ += ((zooming ? 1.12 : 1) - this.camZ) * 0.12;
-    this.camX += ((zooming ? p.x : W / 2) - this.camX) * 0.12;
-    this.camY += ((zooming ? p.y - 70 : 300) - this.camY) * 0.12;
+    const z = g.zoom > 0 ? g.zoomOn : null;
+    this.camZ += ((z ? 1.12 : 1) - this.camZ) * 0.12;
+    this.camX += ((z ? z.x : W / 2) - this.camX) * 0.12;
+    this.camY += ((z ? z.y - 70 : 300) - this.camY) * 0.12;
 
     cx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     cx.fillStyle = '#14111b';
@@ -51,10 +50,16 @@ export class Renderer {
     cx.translate(-this.camX, -this.camY);
 
     this.stage();
-    for (const e of [d, p]) this.shadow(e);
-    this.drawDummy(g);
+    for (const f of g.fighters) this.shadow(f);
+    // Enemies behind, then projectiles, then the party, the controlled fighter on top.
+    const order = [...g.fighters].sort((a, b) => rank(g, a) - rank(g, b));
+    for (const f of order) {
+      if (f.team === 'enemy') this.drawFighter(f);
+    }
     this.drawProjectiles(g);
-    this.drawPlayer(g);
+    for (const f of order) {
+      if (f.team === 'party') this.drawFighter(f);
+    }
     this.drawParticles(g);
     this.drawNumbers(g);
     if (g.opt.box) this.drawBoxes(g);
@@ -189,29 +194,7 @@ export class Renderer {
     cx.restore();
   }
 
-  private drawDummy(g: Game): void {
-    const d = g.d;
-    const cx = this.ctx;
-    const windup = d.st === 'wind' && d.t <= DUMMY.windup;
-    const lean = d.st === 'hit' ? d.face * -0.18 : windup ? d.face * -0.12 : d.st === 'wind' ? d.face * 0.15 : 0;
-    this.fighter(d, d.st === 'down', '#f6a47e', '#b8573a', lean);
-    if (d.st !== 'down') {
-      let a = 0.9;
-      if (d.st === 'wind') {
-        if (windup) a = 0.9 - 3.1 * (d.t / DUMMY.windup);
-        else if (d.t <= DUMMY.activeEnd) a = -2.2 + 3.1 * ((d.t - DUMMY.windup) / (DUMMY.activeEnd - DUMMY.windup));
-      }
-      this.blade(d.x + d.face * 14, d.y - 44, d.face, a, 40, '#c9b6a8', dummySwingActive(g) ? 1 : 0, -2.2, '#f08a5d');
-    }
-    if (windup) {
-      cx.fillStyle = '#ff4d7e';
-      cx.font = `700 30px ${FONT}`;
-      cx.textAlign = 'center';
-      cx.fillText('!', d.x, d.y - 118);
-    }
-  }
-
-  private drawProjectiles(g: Game): void {
+  private drawProjectiles(g: Battle): void {
     const cx = this.ctx;
     for (const q of g.projectiles) {
       const f = Math.sign(q.vx);
@@ -232,44 +215,71 @@ export class Renderer {
     }
   }
 
-  private swordAngle(g: Game): number {
-    const p = g.p;
-    const m = p.mv;
-    if (p.st === 'move' && m) {
+  /** Weapon angle for a sword look, from the move's swing arc. */
+  private swordAngle(f: Fighter): number {
+    const m = f.mv;
+    if (f.st === 'move' && m) {
       const sw = m.sw ?? [-1.4, 0.8];
-      const f = p.mf;
-      if (m.id === 'storm' && f > m.s) return -1.4 + (f - m.s) * 0.9;
-      if (f <= m.s) return sw[0] - 0.7 * (f / m.s);
-      if (f <= m.s + m.a) return sw[0] + (sw[1] - sw[0]) * ((f - m.s) / m.a);
+      const t = f.mf;
+      if (m.spin && t > m.s) return -1.4 + (t - m.s) * 0.9;
+      if (t <= m.s) return sw[0] - 0.7 * (t / m.s);
+      if (t <= m.s + m.a) return sw[0] + (sw[1] - sw[0]) * ((t - m.s) / m.a);
       return sw[1];
     }
-    return p.st === 'guard' ? -1.2 : p.st === 'hit' ? 1.4 : 0.9;
+    return f.st === 'guard' || f.st === 'blk' ? -1.2 : f.st === 'hit' ? 1.4 : 0.9;
   }
 
-  private drawPlayer(g: Game): void {
+  /** Weapon angle for a club look: a big overhead wind-up, then a chop. */
+  private clubAngle(f: Fighter): number {
+    const m = f.mv;
+    if (f.st === 'move' && m) {
+      if (f.mf <= m.s) return 0.9 - 3.1 * (f.mf / m.s);
+      if (f.mf <= m.s + m.a) return -2.2 + 3.1 * ((f.mf - m.s) / m.a);
+    }
+    return 0.9;
+  }
+
+  private drawFighter(f: Fighter): void {
     const cx = this.ctx;
-    const p = g.p;
-    const m = p.st === 'move' ? p.mv : null;
-    const ph = m ? phaseOf(m, p.mf) : null;
-    const lean = p.st === 'hit' ? p.face * -0.2 : ph === 's' ? p.face * -0.08 : ph === 'a' ? p.face * 0.12 : 0;
-    if (p.st === 'guard') {
+    const look = f.char.look;
+    const m = f.st === 'move' ? f.mv : null;
+    const ph = m ? phaseOf(m, f.mf) : null;
+    const club = look.weapon === 'club';
+    const lean = f.st === 'hit'
+      ? f.face * (club ? -0.18 : -0.2)
+      : ph === 's' ? f.face * (club ? -0.12 : -0.08)
+      : ph === 'a' ? f.face * (club ? 0.15 : 0.12)
+      : ph === 'r' && club ? f.face * 0.15 : 0;
+    if (f.st === 'guard' || f.st === 'blk') {
       cx.save();
       cx.strokeStyle = '#7fd8ff';
       cx.lineWidth = 4;
       cx.globalAlpha = 0.8;
       cx.beginPath();
-      const c = mirror(0, p.face);
-      cx.arc(p.x + p.face * 6, p.y - 52, 48, c - 0.9, c + 0.9);
+      const c = mirror(0, f.face);
+      cx.arc(f.x + f.face * 6, f.y - 52, 48, c - 0.9, c + 0.9);
       cx.stroke();
       cx.restore();
     }
-    this.fighter(p, false, '#8fcaff', '#2f6fc0', lean, p.inv > 0 ? 0.5 : 1);
-    const trailColor = m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : '#ffffff';
-    const trail = ph === 'a' && m ? (m.id === 'storm' ? 2 : 1) : 0;
-    this.blade(p.x + p.face * 14, p.y - 44, p.face, this.swordAngle(g), 54, '#e6ecff', trail, m?.sw?.[0] ?? -1.4, trailColor);
+    const down = f.st === 'down';
+    this.fighter(f, down, look.light, look.dark, lean, f.inv > 0 ? 0.5 : 1);
+    if (!down) {
+      const trailColor = m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : club ? (look.spark ?? '#ffffff') : '#ffffff';
+      const trail = ph === 'a' && m ? (m.spin ? 2 : 1) : 0;
+      const a = club ? this.clubAngle(f) : this.swordAngle(f);
+      const a0 = club ? -2.2 : m?.sw?.[0] ?? -1.4;
+      this.blade(f.x + f.face * 14, f.y - 44, f.face, a, look.reach, look.blade, trail, a0, trailColor);
+    }
+    // Wind-up warning over enemies.
+    if (f.team === 'enemy' && ph === 's') {
+      cx.fillStyle = '#ff4d7e';
+      cx.font = `700 30px ${FONT}`;
+      cx.textAlign = 'center';
+      cx.fillText('!', f.x, f.y - 118);
+    }
   }
 
-  private drawParticles(g: Game): void {
+  private drawParticles(g: Battle): void {
     const cx = this.ctx;
     cx.lineWidth = 3;
     for (const q of g.particles) {
@@ -286,7 +296,7 @@ export class Renderer {
     cx.globalAlpha = 1;
   }
 
-  private drawNumbers(g: Game): void {
+  private drawNumbers(g: Battle): void {
     const cx = this.ctx;
     cx.textAlign = 'center';
     cx.font = `700 24px ${FONT}`;
@@ -301,41 +311,39 @@ export class Renderer {
     cx.globalAlpha = 1;
   }
 
-  private drawBoxes(g: Game): void {
+  private drawBoxes(g: Battle): void {
     const cx = this.ctx;
-    const { p, d } = g;
     cx.lineWidth = 1.5;
-    const ph = hurtbox(p);
-    cx.strokeStyle = p.inv > 0 ? '#ffffff' : '#3fcf9b';
-    cx.strokeRect(ph.x, ph.y, ph.w, ph.h);
-    const dh = hurtbox(d, d.st === 'down');
-    cx.strokeStyle = '#3fcf9b';
-    cx.strokeRect(dh.x, dh.y, dh.w, dh.h);
-    const m = p.st === 'move' ? p.mv : null;
-    if (m && phaseOf(m, p.mf) === 'a') {
-      const b = hitbox(p, m);
-      if (b) {
-        cx.fillStyle = 'rgba(255,77,126,.3)';
-        cx.fillRect(b.x, b.y, b.w, b.h);
-        cx.strokeStyle = '#ff4d7e';
-        cx.strokeRect(b.x, b.y, b.w, b.h);
-      }
+    for (const f of g.fighters) {
+      const hb = hurtbox(f, f.char.body, f.st === 'down');
+      cx.strokeStyle = f.inv > 0 ? '#ffffff' : '#3fcf9b';
+      cx.strokeRect(hb.x, hb.y, hb.w, hb.h);
+    }
+    for (const f of g.fighters) {
+      const m = f.st === 'move' ? f.mv : null;
+      if (!m || phaseOf(m, f.mf) !== 'a') continue;
+      const b = hitbox(f, m);
+      if (!b) continue;
+      const party = f.team === 'party';
+      cx.fillStyle = party ? 'rgba(255,77,126,.3)' : 'rgba(240,138,93,.35)';
+      cx.fillRect(b.x, b.y, b.w, b.h);
+      cx.strokeStyle = party ? '#ff4d7e' : '#f08a5d';
+      cx.strokeRect(b.x, b.y, b.w, b.h);
     }
     cx.strokeStyle = '#ff4d7e';
     for (const q of g.projectiles) {
       const b = projectileBox(q.x, q.y);
       cx.strokeRect(b.x, b.y, b.w, b.h);
     }
-    if (dummySwingActive(g)) {
-      const b = dummySwingBox(g);
-      cx.fillStyle = 'rgba(240,138,93,.35)';
-      cx.fillRect(b.x, b.y, b.w, b.h);
-    }
   }
 
-  private hud(g: Game): void {
+  private hud(g: Battle): void {
     const cx = this.ctx;
+    const p = g.controlled;
     cx.textAlign = 'left';
+    cx.font = `700 18px ${FONT}`;
+    cx.fillStyle = '#eee9f3';
+    cx.fillText(p.name, 24, 26);
     cx.font = `600 15px ${FONT}`;
     const bar = (y: number, label: string, v: number, color: string) => {
       cx.fillStyle = '#a69fb5';
@@ -347,10 +355,10 @@ export class Renderer {
       this.roundRect(58, y, 220 * Math.max(0, v), 12, 6);
       cx.fill();
     };
-    bar(22, 'HP', g.p.hp / HP_MAX, '#64b5ff');
-    bar(42, 'TP', g.p.tp / TP_MAX, '#ffcf5a');
+    bar(36, 'HP', p.hp / p.char.stats.hp, '#64b5ff');
+    bar(56, 'TP', p.tp / p.char.stats.tp, '#ffcf5a');
 
-    const live = g.d.st === 'hit' && g.combo.hits > 0;
+    const live = g.combo.hits > 0 && g.fighters.some((f) => f.team === 'enemy' && f.st === 'hit');
     const shown = live ? g.combo : g.comboShow > 0 ? g.lastCombo : null;
     if (shown) {
       cx.globalAlpha = live ? 1 : Math.min(1, g.comboShow / 40);
@@ -384,3 +392,6 @@ export class Renderer {
     });
   }
 }
+
+/** Draw order inside a team: the controlled fighter last, so on top. */
+const rank = (g: Battle, f: Fighter): number => (f === g.controlled ? 1 : 0);

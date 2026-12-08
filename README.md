@@ -46,18 +46,27 @@ npm run build      # production build into dist/
 
 ```
 src/
-  data/moves.ts        frame data for every move: the file you tune
+  data/characters/     one file per playable character: stats, look, moves, slots
+  data/enemies/        one file per enemy type (the training dummy for now)
+  data/roster.ts       registry of characters and enemies
+  data/party.config.ts party members and names (override names in .env.local)
+  data/moves.ts        the Move type: frame data fields
   data/storage.ts      saves move-table edits and bindings in localStorage
+  battle/battle.ts     battle state, fighters, update order, projectiles
+  battle/fighter.ts    the Fighter model shared by party and enemies
+  battle/actions.ts    input buffer, move slots, cancel rules
+  battle/motion.ts     fighter states, physics, move frames, hit checks
+  battle/hits.ts       guard, counter hits, damage, knockback
+  control/             controllers: human input and AI (the dummy)
   engine/constants.ts  physics, buffer, cancel and dummy tuning
-  engine/game.ts       battle state, input buffer, cancel rules, hits, combos
   engine/input.ts      keyboard, gamepad and touch input, bindings
   engine/audio.ts      synthesized sound effects
-  entities/player.ts   player states, moves and physics
-  entities/dummy.ts    training dummy behaviour
   render/renderer.ts   all canvas drawing (swap this for sprites later)
-  ui/panel.ts          readout, lab settings and the move table
+  ui/panel.ts          readout, controls, lab settings and the move table
   main.ts              wiring and the fixed 60 fps loop
 ```
+
+The plan toward a four-character party battle is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Deploying
 

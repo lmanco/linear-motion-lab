@@ -1,0 +1,152 @@
+import { phaseOf, type Move } from '../data/moves';
+import {
+  AIR_DRIFT, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
+  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, TRAINING_HP_REGEN,
+} from '../engine/constants';
+import { hitbox, hurtbox, overlaps } from '../engine/geometry';
+import type { Battle } from './battle';
+import type { Fighter } from './fighter';
+import { strike } from './hits';
+
+/** Leaves hitstun, blockstun or knockdown: straight into guard if guard is held. */
+function recover(b: Battle, f: Fighter): void {
+  const wasHit = f.st === 'hit';
+  f.st = !f.air && f.intent.guard ? 'guard' : 'free';
+  if (wasHit) b.leftHitstun(f);
+}
+
+/** One frame of a fighter: its state, its move, physics and landing. */
+export function stepFighter(b: Battle, f: Fighter): void {
+  const h = f.intent.h;
+  const tgt = b.targetOf(f);
+  const toward = tgt ? (tgt.x >= f.x ? 1 : -1) : f.face;
+
+  if (f.inv > 0) f.inv--;
+  if (f.flash > 0) f.flash--;
+  if (f.sq > 0) f.sq--;
+  if (b.isTraining && f.team === 'party') f.hp = Math.min(f.char.stats.hp, f.hp + TRAINING_HP_REGEN);
+
+  // States the fighter acts in run before physics.
+  if (f.st === 'back') {
+    if (--f.t <= 0) f.st = f.intent.guard ? 'guard' : 'free';
+  } else if (f.st === 'move' && f.mv) {
+    stepMove(b, f, f.mv);
+  } else if (f.st === 'free' || f.st === 'guard') {
+    if (!f.air && f.intent.guard) {
+      f.st = 'guard';
+      if (f.char.motion.walk) f.vx *= 0.6;
+      f.face = toward;
+    } else {
+      f.st = 'free';
+      if (!f.air) {
+        // Fighters that can't walk (the dummy) keep sliding off knockback instead of stopping dead.
+        if (f.char.motion.walk) f.vx = h * f.char.motion.walk;
+        f.face = h ? (h > 0 ? 1 : -1) : toward;
+      } else if (h) {
+        f.vx += (h * AIR_DRIFT - f.vx) * 0.08;
+      }
+    }
+  }
+
+  // Physics
+  const mv = f.mv;
+  const inMove = f.st === 'move' && mv !== null;
+  const sliding = f.st === 'hit' || f.st === 'down' || f.st === 'blk' || ((f.st === 'free' || f.st === 'guard') && !f.char.motion.walk);
+  const hang = inMove && !!mv.hang && f.air && phaseOf(mv, f.mf) !== 'r';
+  if (f.air) {
+    if (f.st === 'hit') f.vy += JUGGLE_GRAVITY + Math.min(JUGGLE_GRAVITY_MAX, f.juggle * JUGGLE_GRAVITY_PER_HIT);
+    else if (hang) f.vy *= 0.5;
+    else f.vy += GRAVITY;
+  }
+  if (!f.air && (inMove || f.st === 'back')) {
+    const dashing = inMove && !!mv.hold && phaseOf(mv, f.mf) === 'a';
+    f.vx *= f.st === 'back' ? BACKSTEP.friction : dashing ? 1 : GROUND_FRICTION;
+  }
+  f.x += f.vx;
+  f.y += f.vy;
+  // Knockback slides: full speed on the first frame, then friction.
+  if (!f.air && sliding) f.vx *= GROUND_FRICTION;
+
+  if (f.y >= GROUND_Y) {
+    f.y = GROUND_Y;
+    if (f.air) {
+      f.air = false;
+      f.vy = 0;
+      if (f.st === 'hit') {
+        // A juggled fighter that lands is knocked down, which ends the combo.
+        f.st = 'down';
+        f.t = KNOCKDOWN_FRAMES;
+        b.shake = Math.max(b.shake, 4);
+        b.sfx.play('land');
+        b.dust(f.x);
+        b.leftHitstun(f);
+      } else {
+        f.sq = 7;
+        b.sfx.play('land');
+        if (inMove && mv.land) {
+          b.shake = Math.max(b.shake, 6);
+          b.dust(f.x);
+        } else if (inMove && mv.hang) {
+          // Air moves end when you touch down.
+          f.st = 'free';
+          f.mv = null;
+        }
+      }
+    }
+  }
+
+  // States the fighter is stuck in count down after physics.
+  if (f.st === 'hit') {
+    if (!f.air && --f.t <= 0) recover(b, f);
+  } else if (f.st === 'blk' || f.st === 'down') {
+    if (--f.t <= 0) recover(b, f);
+  }
+}
+
+function stepMove(b: Battle, f: Fighter, m: Move): void {
+  f.mf++;
+  const ph = phaseOf(m, f.mf);
+
+  if (f.mf === m.s + 1) {
+    if (m.lunge && !f.air) f.vx = m.lunge * f.face * 1.6;
+    if (m.self) {
+      f.vx = m.self[0] * f.face;
+      if (m.self[1]) {
+        f.vy = m.self[1];
+        f.air = true;
+      }
+    }
+    if (m.proj)
+      b.projectiles.push({ x: f.x + f.face * 34, y: f.y - 60, vx: m.proj * f.face, move: m, life: 70, hit: false, owner: f.uid, team: f.team, mid: f.mid });
+    b.sfx.play('swing');
+  }
+  if (ph === 'a' && m.hold && m.self) f.vx = m.self[0] * f.face;
+  if (m.land && ph === 'a') {
+    // Stay active until landing, then jump straight to recovery.
+    if (f.air && f.mf === m.s + m.a) f.mf--;
+    else if (!f.air && f.mf > m.s + 1) f.mf = m.s + m.a;
+  }
+  if (ph === 'a') hitCheck(b, f, m);
+  if (f.mf >= m.s + m.a + m.r) {
+    f.st = 'free';
+    f.mv = null;
+  }
+}
+
+function hitCheck(b: Battle, f: Fighter, m: Move): void {
+  const box = hitbox(f, m);
+  if (!box) return;
+  for (const d of b.opponents(f)) {
+    if (d.st === 'down') continue;
+    const last = f.hitLog.get(d.uid) ?? -99;
+    if (m.every ? f.mf - last < m.every : last > 0) continue;
+    if (!overlaps(box, hurtbox(d, d.char.body))) continue;
+    f.hitLog.set(d.uid, f.mf);
+    if (d.inv > 0) {
+      b.note('Evaded');
+      continue;
+    }
+    const isFinal = !!m.fin && f.mf > m.s + m.a - (m.every ?? 0);
+    strike(b, f, d, m, f.face, isFinal ? m.fin! : null, d.x - f.face * 12, d.y - 58, true);
+  }
+}

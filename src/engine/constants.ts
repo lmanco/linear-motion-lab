@@ -18,23 +18,27 @@ export const JUGGLE_GRAVITY_PER_HIT = 0.012;
 export const JUGGLE_GRAVITY_MAX = 0.35;
 export const GROUND_FRICTION = 0.82;
 
-export const WALK_SPEED = 3.4;
+/** Air steering toward the held direction (removed in M2, when jumps become committed arcs). */
 export const AIR_DRIFT = 3.6;
-export const JUMP_VY = -13;
+/** How far from the stage edges a body's centre stays, per team. */
+export const STAGE_MARGIN = { party: 20, enemy: 22 } as const;
 /** Width two grounded bodies keep between their centres. */
 export const BODY_GAP = 44;
 
 export const BACKSTEP = { frames: 20, invuln: 12, speed: 7.5, friction: 0.9 };
-export const TP_MAX = 100;
-export const TP_REGEN = 0.12;
-export const HP_MAX = 1000;
+/** Frames a juggled target lies down after landing. */
+export const KNOCKDOWN_FRAMES = 42;
 
-export const DUMMY = {
-  swingRange: 170,
-  swingDelay: 80,
-  windup: 26,
-  activeEnd: 31,
-  total: 60,
-  damage: 90,
-  knockdownFrames: 42,
-};
+/** Training room regen, per frame, for party members. */
+export const TRAINING_TP_REGEN = 0.12;
+export const TRAINING_HP_REGEN = 1;
+
+/** Training dummy in "swings back" mode: range and frames in range before it swings. */
+export const DUMMY_SWING_RANGE = 170;
+export const DUMMY_SWING_DELAY = 80;
+
+/** Guard: blockstun is this share of the move's hitstun unless the move sets `bs`; pushback is kx × this unless it sets `bpush`. */
+export const BLOCKSTUN_FRACTION = 0.6;
+export const BLOCK_PUSH = 1.3;
+/** Counter hits (hitting a target during its own move) stretch hitstun. */
+export const COUNTER_STUN = 1.3;

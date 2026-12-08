@@ -1,18 +1,33 @@
 import './style.css';
+import { Battle, type BattleSetup } from './battle/battle';
+import { DummyController } from './control/ai/dummy';
+import { HumanController } from './control/human';
+import { partyConfig } from './data/party.config';
+import { CHARACTERS, ENEMIES } from './data/roster';
 import { loadBindings, loadMoves } from './data/storage';
 import { Sfx } from './engine/audio';
 import { STEP_MS } from './engine/constants';
-import { Game } from './engine/game';
 import { Input } from './engine/input';
-import type { Options } from './engine/types';
+import type { LabOptions, TrainingSettings } from './engine/types';
 import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
-const opt: Options = { box: false, slow: false, whiff: false, arcReq: true, mute: false, mode: 'stand' };
+const opt: LabOptions = { box: false, slow: false, whiff: false, arcReq: true, mute: false };
+const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
-const game = new Game(loadMoves(), opt, input, sfx);
+const human = new HumanController(input);
+
+// Training room: the first configured party member that exists, against the dummy.
+const lead = partyConfig().find((s) => CHARACTERS[s.char])!;
+const setup: BattleSetup = {
+  party: [{ char: CHARACTERS[lead.char], name: lead.name, x: 330 }],
+  enemies: [{ char: ENEMIES.dummy, x: 600 }],
+  training: true,
+};
+const dummyAi = new DummyController(training);
+const game = new Battle(loadMoves(), opt, training, sfx, setup, (f, b) => (f === b.controlled ? human : dummyAi));
 const renderer = new Renderer(canvas);
 
 let paused = false;
@@ -21,7 +36,7 @@ const setPaused = (v: boolean) => {
   paused = v;
   panel.setPaused(v);
 };
-const panel = new Panel(game, { togglePause: () => setPaused(!paused), reset: () => game.reset() });
+const panel = new Panel(game, input, { togglePause: () => setPaused(!paused), reset: () => game.reset() });
 
 input.onPress = () => sfx.unlock();
 input.onPadChange = (connected) => game.note(connected ? 'Gamepad connected' : 'Gamepad disconnected');
@@ -39,15 +54,7 @@ function handlePresses(): void {
       case 'step': if (paused) stepOnce = true; break;
       case 'reset': game.reset(); break;
       case 'boxes': opt.box = !opt.box; panel.syncHitboxToggle(); break;
-      case 'atk': game.queue('atk'); break;
-      case 'arte': game.queue('arte', input.aim()); break;
-      case 'arc': game.queue('arc'); break;
-      case 'jump': game.queue('jump'); break;
-      case 'left':
-      case 'right':
-        // Tap away from the dummy while guarding to backstep.
-        if (input.held('guard') && (b === 'left' ? -1 : 1) === -game.p.face) game.queue('back');
-        break;
+      default: human.press(game, game.controlled, b);
     }
   }
 }

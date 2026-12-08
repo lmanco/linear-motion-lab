@@ -1,0 +1,78 @@
+import type { Move } from '../data/moves';
+import { BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN } from '../engine/constants';
+import type { EnemyDef } from '../data/defs';
+import type { Battle } from './battle';
+import type { Fighter } from './fighter';
+
+const TIER_SPARK = ['#ffffff', '#ffcf5a', '#ff4d7e'];
+const GUARD_SPARK = '#7fd8ff';
+const PARTY_HURT = '#f08a5d';
+
+/** Damage from a move: base × attacker ATK / defender DEF. */
+export const damageOf = (m: Move, att: Fighter, def: Fighter): number =>
+  Math.round((m.dmg * att.char.stats.atk) / def.char.stats.def);
+
+/**
+ * Applies a hit (or a guarded hit) of move m from att to def.
+ * dir is the direction of the hit (+1 pushes right); (hx, hy) is where the spark goes.
+ */
+export function strike(
+  b: Battle, att: Fighter, def: Fighter, m: Move, dir: number, fin: [number, number] | null,
+  hx: number, hy: number, confirms: boolean,
+): void {
+  const guarding = !def.air && (def.st === 'guard' || def.st === 'blk') && def.face === -dir;
+  if (confirms) att.conf = true;
+
+  if (guarding && !m.crush) {
+    const bs = m.bs ?? Math.round(m.stun * BLOCKSTUN_FRACTION);
+    if (bs > 0) {
+      def.st = 'blk';
+      def.t = bs;
+    }
+    def.vx = dir * (m.bpush ?? m.kx * BLOCK_PUSH);
+    def.flash = 3;
+    b.stop = 4;
+    b.spark(hx, hy, GUARD_SPARK, 6);
+    b.sfx.play('block');
+    b.note(def.team === 'party' ? 'Guard' : 'Guarded');
+    return;
+  }
+  if (guarding) b.note('Guard crush');
+
+  let stun = m.stun;
+  if (def.st === 'move') {
+    b.note('Counter hit');
+    stun = Math.round(stun * COUNTER_STUN);
+  }
+  const dmg = damageOf(m, att, def);
+  if (def.team === 'enemy') {
+    if (!b.fighters.some((e) => e.team === 'enemy' && e.st === 'hit')) b.combo = { hits: 0, dmg: 0 };
+    b.combo.hits++;
+    b.combo.dmg += dmg;
+  }
+  if (def.st !== 'hit') def.juggle = 0;
+  def.juggle++;
+  if (!(def.char as EnemyDef).dummy) def.hp = Math.max(0, def.hp - dmg);
+
+  def.st = 'hit';
+  def.mv = null;
+  def.t = stun;
+  const kx = fin ? fin[0] : m.kx;
+  const ky = fin ? fin[1] : m.ky;
+  def.vx = dir * kx;
+  if (ky < 0) {
+    def.vy = ky;
+    def.air = true;
+  } else if (def.air) {
+    def.vy = Math.min(def.vy, -3.2);
+  }
+  def.face = dir > 0 ? -1 : 1;
+  def.flash = 6;
+
+  b.stop = m.stop ?? Math.min(12, 4 + Math.round(dmg / 20));
+  b.shake = Math.max(b.shake, m.tier === 2 ? 9 : 3 + dmg / 30);
+  b.spark(hx, hy, m.tier === 0 && att.char.look.spark ? att.char.look.spark : TIER_SPARK[m.tier], 10 + m.tier * 5);
+  const hurtParty = def.team === 'party';
+  b.numbers.push({ x: def.x + (b.rng.next() * 24 - 12), y: def.y - 108, v: dmg, t: 42, c: hurtParty ? PARTY_HURT : undefined });
+  b.sfx.play('hit', hurtParty ? 0.8 : m.tier ? 1.3 : 1);
+}

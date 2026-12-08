@@ -10,13 +10,19 @@ A greybox Tales-style (Linear Motion Battle System) action battle engine in Type
 
 ## Architecture
 
-- Fixed 60 fps simulation (`main.ts` loop, `Game.update()`); rendering is separate and reads state only.
-- Every timing is in frames. Moves are data in `src/data/moves.ts` (startup `s`, active `a`, recovery `r`, hitbox, knockback, flags). Add new moves there first, then wire input in `Game.pick()`.
-- `Game` owns all battle state. Entity logic lives in plain functions (`updatePlayer`, `updateDummy`) that take the `Game`.
-- Hitstop (`game.stop`) freezes the simulation but not input buffering. The buffer is stamped with `game.frame`, which doesn't advance during hitstop.
+- Fixed 60 fps simulation (`main.ts` loop, `Battle.update()`); rendering is separate and reads state only. `battle/` never touches the DOM.
+- Every timing is in frames. Moves are data: each character and enemy is one file in `src/data/characters/` or `src/data/enemies/` (stats, motion, look, moves with startup `s`, active `a`, recovery `r`, hitbox, knockback, flags, and a slot table of which move each input uses). Register new ones in `src/data/roster.ts`. Adding a character should need no engine code.
+- Move ids are namespaced by character id once loaded (`sword.base1`); data files use local ids.
+- `Battle` (`battle/battle.ts`) owns all battle state: `fighters[]` (party and enemies share the `Fighter` model in `battle/fighter.ts`) and `controlled`, the party member the player drives.
+- Fighters never read input. A controller (`control/`: `HumanController`, AI controllers) writes `fighter.intent` each frame and queues presses into the fighter's own input buffer with `Battle.queue`. AI goes through the same buffer, cancel rules and TP costs as the player.
+- Per-frame logic: `battle/actions.ts` (buffered actions, slot lookup, cancels), `battle/motion.ts` (states, physics, move frames, hit checks), `battle/hits.ts` (`strike`: guard, counter, damage, knockback).
+- Hitstop (`battle.stop`) freezes the simulation but not input buffering. Buffers are stamped with `battle.frame`, which doesn't advance during hitstop.
 - Cancel rules: chain to `move.next` with attack, or to a higher tier with arte/arcane, during the active frames or early recovery, only after a hit unless "cancel on whiff" is on.
-- Tunables belong in `src/engine/constants.ts` or the move data, not inline.
-- `render/renderer.ts` is the only place that draws. Art is placeholder shapes on purpose; keep gameplay independent of art so sprites can be swapped in later.
+- Damage is `move.dmg × attacker ATK / defender DEF`; 100 is the baseline stat, so the lab's raw numbers land unchanged at baseline.
+- Tunables belong in `src/engine/constants.ts` or the data files, not inline.
+- `render/renderer.ts` is the only place that draws. Art is placeholder shapes on purpose; each fighter's `look` picks colours and weapon drawing, so sprites can be swapped in later.
+- Party names come from `src/data/party.config.ts`, overridable with `VITE_PARTY_NAMES` in `.env.local` (gitignored); local names stay out of commits.
+- `docs/ROADMAP.md` is the plan toward the MVP party battle; milestones end runnable, typechecked and committed.
 
 ## Conventions
 

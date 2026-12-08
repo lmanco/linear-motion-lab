@@ -1,6 +1,7 @@
 import type { Move } from '../data/moves';
 
 export type Facing = 1 | -1;
+export type Team = 'party' | 'enemy';
 
 export interface Body {
   x: number;
@@ -15,39 +16,6 @@ export interface Body {
   sq: number;
 }
 
-export type PlayerState = 'free' | 'guard' | 'move' | 'back' | 'hit';
-
-export interface Player extends Body {
-  st: PlayerState;
-  mv: Move | null;
-  /** Current frame of the move, starting at 1. */
-  mf: number;
-  /** The current move has hit, so its cancel window is open. */
-  conf: boolean;
-  /** Frame of the move's last hit, for multi-hit timing. */
-  last: number;
-  /** Increments per move started, so a late projectile can't confirm a newer move. */
-  mid: number;
-  hp: number;
-  tp: number;
-  /** Generic state timer. */
-  t: number;
-  /** Invulnerable frames left. */
-  inv: number;
-}
-
-export type DummyState = 'idle' | 'hit' | 'down' | 'blk' | 'wind';
-export type DummyMode = 'stand' | 'guard' | 'swing';
-
-export interface Dummy extends Body {
-  st: DummyState;
-  t: number;
-  /** Countdown toward the next swing in swing mode. */
-  cd: number;
-  /** This swing already connected. */
-  hitP: boolean;
-}
-
 export interface Projectile {
   x: number;
   y: number;
@@ -55,6 +23,10 @@ export interface Projectile {
   move: Move;
   life: number;
   hit: boolean;
+  /** Fighter that fired it. */
+  owner: number;
+  team: Team;
+  /** The owner's move instance, so a late projectile can't confirm a newer move. */
   mid: number;
 }
 
@@ -83,13 +55,20 @@ export interface Combo {
   dmg: number;
 }
 
-export interface Options {
+/** Lab toggles, shared by every mode. */
+export interface LabOptions {
   box: boolean;
   slow: boolean;
   whiff: boolean;
   arcReq: boolean;
   mute: boolean;
-  mode: DummyMode;
+}
+
+export type DummyMode = 'stand' | 'guard' | 'swing';
+
+/** Settings of the training room. */
+export interface TrainingSettings {
+  dummyMode: DummyMode;
 }
 
 export type ActionKind = 'atk' | 'arte' | 'arc' | 'jump' | 'back';

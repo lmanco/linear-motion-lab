@@ -1,4 +1,5 @@
-import { DEFAULT_MOVES, EDITABLE, minFor, type Move, type MoveTable } from './moves';
+import { EDITABLE, minFor, type Move, type MoveTable } from './moves';
+import { ALL_DEFAULT_MOVES } from './roster';
 import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/input';
 
 const KEY = 'lml-moves';
@@ -14,9 +15,10 @@ export function loadMoves(): MoveTable {
     /* storage unavailable or corrupt: use defaults */
   }
   const table = {} as MoveTable;
-  for (const d of DEFAULT_MOVES) {
+  for (const d of ALL_DEFAULT_MOVES) {
     const m: Move = { ...d };
-    const o = saved[d.id];
+    // Saves from before moves were namespaced used bare ids ('base1') for the sword's moves.
+    const o = saved[d.id] ?? (d.id.startsWith('sword.') ? saved[d.id.slice('sword.'.length)] : undefined);
     if (o && typeof o === 'object') {
       for (const k of EDITABLE) {
         if (!(k in o)) continue;
@@ -32,7 +34,7 @@ export function loadMoves(): MoveTable {
 /** Saves only the values that differ from the defaults. */
 export function saveMoves(table: MoveTable): void {
   const out: Record<string, Record<string, number>> = {};
-  for (const d of DEFAULT_MOVES) {
+  for (const d of ALL_DEFAULT_MOVES) {
     const diff: Record<string, number> = {};
     for (const k of EDITABLE) if (table[d.id][k] !== d[k]) diff[k] = table[d.id][k];
     if (Object.keys(diff).length) out[d.id] = diff;

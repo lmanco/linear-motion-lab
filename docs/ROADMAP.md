@@ -36,7 +36,7 @@ exactly that pair, and they block almost every MVP feature:
 | `Game.combo` + juggle gravity | Global combo drives juggle gravity | Two juggled enemies share a gravity ramp | Juggle count per defender; party combo counter separate |
 | `Game.stop` | Global hitstop freezes everything | With four fighters landing hits, the whole screen stutters constantly and your character freezes on hits it didn't make | Per-fighter hitstop (attacker + defender); see [3.1](#31-hitstop-goes-per-fighter) |
 | `separate()` | Pushes exactly two bodies apart | N bodies | Sort by x, push apart only opposing teams |
-| `DUMMY` constants, `dummySwingBox`, `swingHits` | Enemy attack is special-cased code | Enemies need real move lists | Dummy swing becomes a move in data (s 26, a 5, r 29: the same numbers) |
+| `DUMMY` constants, `dummySwingBox`, `swingHits` | Enemy attack is special-cased code | Enemies need real move lists | Dummy swing becomes a move in data (s 27, a 5, r 29: the same timing; the old wind-up counted its start frame) |
 | `updateProjectiles` | Only checks the dummy, confirms only the player's move | Enemy and ally projectiles | Projectiles carry owner + team |
 | `HP_MAX`, `TP_MAX`, `TP_REGEN`, `WALK_SPEED`, `JUMP_VY` | Global constants | Characters differ | Per-character stats; constants keep only world physics |
 | `updatePlayer` | `hp + 1` every frame | Fine for a lab, wrong for a battle | HP regen only in training mode |
@@ -673,7 +673,7 @@ indicator shows its name and the combo works from the pad alone.
 
 - `Fighter` type; `battle.fighters[]`; `team`; the player and the dummy are both fighters.
 - `CharacterDef` / `EnemyDef` with the 2.5 stat set; `sword.ts` holds today's
-  moves and stats; the dummy's file holds the swing as a move (26 / 5 / 29, 90 dmg).
+  moves and stats; the dummy's file holds the swing as a move (27 / 5 / 29, 90 dmg).
 - Party config and `VITE_PARTY_NAMES` (2.2): the controlled character shows its
   configured name (Aldren, locally).
 - Controllers + `Intent`; `HumanController` and `DummyController`. Fighters no

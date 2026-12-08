@@ -1,13 +1,14 @@
-import { DEFAULT_MOVES, EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey, type MoveId } from '../data/moves';
+import type { Battle } from '../battle/battle';
+import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
+import { ALL_DEFAULT_MOVES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves } from '../data/storage';
-import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn } from '../engine/input';
-import type { Game } from '../engine/game';
-import type { DummyMode, Options } from '../engine/types';
+import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
+import type { DummyMode, LabOptions } from '../engine/types';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const PHASE_NAMES = { s: 'Startup', a: 'Active', r: 'Recovery' } as const;
-const STATE_NAMES = { free: 'Neutral', guard: 'Guard', back: 'Backstep', hit: 'Hitstun', move: '' } as const;
+const STATE_NAMES = { free: 'Neutral', guard: 'Guard', blk: 'Blockstun', back: 'Backstep', hit: 'Hitstun', down: 'Knocked down', move: '' } as const;
 
 export interface PanelHooks {
   togglePause(): void;
@@ -23,9 +24,9 @@ export class Panel {
   };
   private pad = { st: $('padSt'), held: $('padHeld'), axes: $('padAxes'), warn: $('padWarn') };
 
-  constructor(private g: Game, hooks: PanelHooks) {
+  constructor(private g: Battle, private input: Input, hooks: PanelHooks) {
     const opt = g.opt;
-    const bind = (id: string, key: keyof Omit<Options, 'mode'>) => {
+    const bind = (id: string, key: keyof LabOptions) => {
       const el = $<HTMLInputElement>(id);
       el.checked = opt[key];
       el.addEventListener('change', () => {
@@ -40,8 +41,7 @@ export class Panel {
     bind('oMute', 'mute');
     const mode = $<HTMLSelectElement>('oMode');
     mode.addEventListener('change', () => {
-      opt.mode = mode.value as DummyMode;
-      g.d.cd = 0;
+      g.training.dummyMode = mode.value as DummyMode;
       this.refocus();
     });
     $('bPause').addEventListener('click', () => {
@@ -66,8 +66,8 @@ export class Panel {
     });
     $('bBinds').addEventListener('click', () => {
       clearBindings();
-      g.input.capture = null;
-      g.input.bindings = defaultBindings();
+      this.input.capture = null;
+      this.input.bindings = defaultBindings();
       this.renderBinds();
     });
     this.renderBinds();
@@ -80,13 +80,13 @@ export class Panel {
 
   /** The keyboard and pad names for an action, for help text. */
   private bound(id: Btn): string {
-    const b = this.g.input.bindings;
+    const b = this.input.bindings;
     const keys = b.keys[id].filter(Boolean).map(keyName);
     return [...keys, ...(b.pad[id] >= 0 ? [`pad ${padName(b.pad[id])}`] : [])].join(' / ') || 'unbound';
   }
 
   private renderBinds(): void {
-    const b = this.g.input.bindings;
+    const b = this.input.bindings;
     const cell = (id: Btn, dev: 'key' | 'pad', slot: number, value: string) =>
       `<td><button class="bind${value === '—' ? ' empty' : ''}" data-a="${id}" data-dev="${dev}" data-slot="${slot}" aria-label="${dev === 'key' ? 'Keyboard' : 'Gamepad'} binding for ${BUTTONS.find((x) => x.id === id)!.label}: ${value === '—' ? 'none' : value}">${value}</button></td>`;
     $('binds').innerHTML = BUTTONS.map(({ id, label, lab }) => {
@@ -101,7 +101,7 @@ export class Panel {
 
   /** Waits for the next key or pad button and binds it to the clicked action. */
   private startRebind(el: HTMLButtonElement): void {
-    const input = this.g.input;
+    const input = this.input;
     const id = el.dataset.a as Btn;
     const dev = el.dataset.dev as 'key' | 'pad';
     const slot = Number(el.dataset.slot);
@@ -144,12 +144,12 @@ export class Panel {
   /** Called every rendered frame. */
   readout(): void {
     const g = this.g;
-    const p = g.p;
+    const p = g.controlled;
     const m = p.st === 'move' ? p.mv : null;
     this.out.move.textContent = m ? m.name : p.air && p.st === 'free' ? 'Airborne' : STATE_NAMES[p.st];
     this.out.frame.textContent = m ? `${p.mf} / ${totalFrames(m)}` : '—';
     this.out.phase.textContent = m ? PHASE_NAMES[phaseOf(m, p.mf)] : p.st === 'back' && p.inv > 0 ? 'Invulnerable' : '—';
-    this.out.cancel.textContent = !m ? '—' : g.cancelOpen() ? 'Open' : p.conf || g.opt.whiff ? 'Closed' : 'Needs a hit';
+    this.out.cancel.textContent = !m ? '—' : g.cancelOpen(p) ? 'Open' : p.conf || g.opt.whiff ? 'Closed' : 'Needs a hit';
     this.out.tp.textContent = String(Math.floor(p.tp));
     this.out.last.textContent = g.lastCombo ? `${g.lastCombo.hits} hits, ${g.lastCombo.dmg} damage` : '—';
     this.out.best.textContent = g.best ? `${g.best} damage` : '—';
@@ -157,7 +157,7 @@ export class Panel {
   }
 
   private padReadout(): void {
-    const info = this.g.input.padInfo();
+    const info = this.input.padInfo();
     const st = info
       ? `${info.id.replace(/\s*\(.*?Vendor.*$/i, '') || 'Gamepad'}${info.connected > 1 ? ` (pad ${info.index + 1} of ${info.connected})` : ''}`
       : 'No gamepad yet. Connect one and press any button.';
@@ -175,7 +175,7 @@ export class Panel {
 
   private renderTable(): void {
     const t = this.g.moves;
-    $('tb').innerHTML = DEFAULT_MOVES.map(({ id }) => {
+    $('tb').innerHTML = ALL_DEFAULT_MOVES.map(({ id }) => {
       const m = t[id];
       const cells = EDITABLE.map(
         (k) => `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${m[k]}" aria-label="${m.name} ${k}"></td>`,
@@ -185,7 +185,7 @@ export class Panel {
   }
 
   private onEdit(el: HTMLInputElement): void {
-    const id = el.dataset.id as MoveId | undefined;
+    const id = el.dataset.id as string | undefined;
     const k = el.dataset.k as EditableKey | undefined;
     if (!id || !k || !this.g.moves[id]) return;
     const v = Math.round(Number(el.value));

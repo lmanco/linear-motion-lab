@@ -1,5 +1,5 @@
 import type { Move } from '../data/moves';
-import type { Body, Player } from './types';
+import type { Body } from './types';
 
 export interface Rect {
   x: number;
@@ -11,15 +11,15 @@ export interface Rect {
 export const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Standing or knocked-down hurtbox. */
-export const hurtbox = (e: Body, down = false): Rect =>
-  down ? { x: e.x - 46, y: e.y - 34, w: 92, h: 34 } : { x: e.x - 21, y: e.y - 94, w: 42, h: 94 };
+/** Standing hurtbox of a body of the given size, or the knocked-down one. */
+export const hurtbox = (e: Body, size: { w: number; h: number }, down = false): Rect =>
+  down ? { x: e.x - 46, y: e.y - 34, w: 92, h: 34 } : { x: e.x - size.w / 2, y: e.y - size.h, w: size.w, h: size.h };
 
-/** World-space hitbox of the player's move, mirrored by facing. */
-export function hitbox(p: Player, m: Move): Rect | null {
+/** World-space hitbox of a move, mirrored by facing. */
+export function hitbox(e: Body, m: Move): Rect | null {
   if (!m.box) return null;
   const [ox, oy, w, h] = m.box;
-  return { x: p.face > 0 ? p.x + ox : p.x - ox - w, y: p.y + oy, w, h };
+  return { x: e.face > 0 ? e.x + ox : e.x - ox - w, y: e.y + oy, w, h };
 }
 
 export const projectileBox = (x: number, y: number): Rect => ({ x: x - 20, y: y - 15, w: 40, h: 30 });
