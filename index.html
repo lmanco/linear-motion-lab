@@ -13,8 +13,8 @@
 <div class="band">
 <div class="top"><h1>Linear Motion Lab</h1><p>A greybox Tales-style battle engine. Base chain into artes into an arcane arte, with every number editable below. Click the arena, then play.</p></div>
 
-<div class="arena" id="arena"><canvas id="cv" tabindex="0" aria-label="Battle arena. Keyboard: A and D move, Space jumps, J attacks, K uses an arte, U an arcane arte, L guards."></canvas><div class="pz">Paused. <kbd>P</kbd> resumes, <kbd>O</kbd> steps one frame</div></div>
-<div class="touch" id="touch"><div class="pad"><button data-k="w" aria-label="Up">↑</button><button data-k="a" aria-label="Left">←</button><button data-k="s" aria-label="Down">↓</button><button data-k="d" aria-label="Right">→</button></div><div class="btns"><button data-k="l">Guard</button><button data-k=" ">Jump</button><button data-k="j">Attack</button><button data-k="k">Arte</button><button data-k="u">Arcane</button><button data-k="p">Pause</button></div></div>
+<div class="arena" id="arena"><canvas id="cv" tabindex="0" aria-label="Battle arena"></canvas><div class="pz">Paused. <kbd>P</kbd> resumes, <kbd>O</kbd> steps one frame</div></div>
+<div class="touch" id="touch"><div class="pad"><button data-b="up" aria-label="Up">↑</button><button data-b="left" aria-label="Left">←</button><button data-b="down" aria-label="Down">↓</button><button data-b="right" aria-label="Right">→</button></div><div class="btns"><button data-b="guard">Guard</button><button data-b="jump">Jump</button><button data-b="atk">Attack</button><button data-b="arte">Arte</button><button data-b="arc">Arcane</button><button data-b="pause">Pause</button></div></div>
 
 <div class="grid">
 <section class="card"><h2>Readout</h2>
@@ -22,16 +22,9 @@
 <div class="leg"><span><i style="background:var(--st)"></i>Startup</span><span><i style="background:var(--act)"></i>Active</span><span><i style="background:var(--rc)"></i>Recovery</span><span><i style="background:var(--cn)"></i>Cancel open</span><span><i style="background:#fff"></i>Invulnerable</span><span><i style="background:var(--gd)"></i>Guard</span></div>
 </section>
 <section class="card"><h2>Controls</h2>
-<ul class="ctl">
-<li><span>Move</span><span><kbd>A</kbd> <kbd>D</kbd> or arrows</span></li>
-<li><span>Jump</span><span><kbd>Space</kbd></span></li>
-<li><span>Base attack chain</span><span><kbd>J</kbd> ×3</span></li>
-<li><span>Arte (aim with up or down)</span><span><kbd>K</kbd> · <kbd>W</kbd>+<kbd>K</kbd> · <kbd>S</kbd>+<kbd>K</kbd></span></li>
-<li><span>Arcane arte</span><span><kbd>U</kbd></span></li>
-<li><span>Guard, then back to backstep</span><span><kbd>L</kbd> + back</span></li>
-<li><span>Pause, step, reset</span><span><kbd>P</kbd> <kbd>O</kbd> <kbd>R</kbd></span></li>
-</ul>
-<p class="note">A gamepad works too: A jump, X attack, B arte, Y arcane, shoulders guard. Try J J J, then ↑K, then U.</p>
+<table class="binds"><thead><tr><th>Action</th><th colspan="2">Keyboard</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
+<p class="note">Arte aims with up or down. Guard, then tap away from the dummy to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Try attack ×3, then up + arte, then arcane.</p>
+<div class="row"><button id="bBinds">Reset controls</button></div>
 </section>
 <section class="card"><h2>Lab settings</h2>
 <div class="opts">
@@ -42,6 +35,12 @@
 <label><input type="checkbox" id="oMute">Mute</label>
 </div>
 <div class="row"><label for="oMode">Dummy</label><select id="oMode"><option value="stand">Stands</option><option value="guard">Guards</option><option value="swing">Swings back</option></select><button id="bPause">Pause</button><button id="bReset">Reset</button></div>
+</section>
+<section class="card"><h2>Gamepad</h2>
+<p class="padst" id="padSt">No gamepad yet. Connect one and press any button.</p>
+<p class="note" id="padWarn" hidden>This pad doesn't use the standard mapping, so buttons may be in odd places. Rebind them in Controls.</p>
+<dl class="ro"><dt>Held</dt><dd id="padHeld">—</dd><dt>Stick</dt><dd id="padAxes">—</dd></dl>
+<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard, L1 jump, Options pause. Any standard pad works with the same button positions.</p>
 </section>
 </div>
 

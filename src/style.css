@@ -21,7 +21,7 @@ pre,.scroll{overflow-x:auto}
 .arena.p .pz{display:grid}
 .touch{display:none;grid-template-columns:auto minmax(0,1fr);gap:14px;margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:none}
 .pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
-.pad button{padding:0;font-size:20px}.pad [data-k=w]{grid-area:1/2}.pad [data-k=a]{grid-area:2/1}.pad [data-k=s]{grid-area:2/2}.pad [data-k=d]{grid-area:2/3}
+.pad button{padding:0;font-size:20px}.pad [data-b=up]{grid-area:1/2}.pad [data-b=left]{grid-area:2/1}.pad [data-b=down]{grid-area:2/2}.pad [data-b=right]{grid-area:2/3}
 .btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.btns button{padding:0 6px}
 @media (pointer:coarse){.touch{display:grid}}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin-top:16px}
@@ -29,7 +29,9 @@ pre,.scroll{overflow-x:auto}
 .card h2{font-size:21px;margin-bottom:10px}
 .ro{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0}.ro dt{color:var(--mute)}.ro dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-top:12px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
-.ctl{list-style:none;margin:0;padding:0;display:grid;gap:7px}.ctl li{display:flex;justify-content:space-between;gap:10px;align-items:center}.ctl span:last-child{text-align:right}
+.binds{width:100%;border-collapse:collapse}.binds th{color:var(--mute);font-weight:600;font-size:15px;text-align:left;padding:0 4px 4px}.binds td{padding:2px 4px}.binds td:first-child{white-space:nowrap}.binds .lab td:first-child{color:var(--mute)}
+.bind{min-height:34px;min-width:3.4em;width:100%;padding:0 8px;font-weight:600;font-variant-numeric:tabular-nums}.bind.empty{color:var(--mute)}.bind.wait{border-color:var(--cn);color:var(--cn)}
+.padst{margin:0 0 8px;font-weight:600}
 .opts{display:grid;gap:4px}.opts label{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}
 .opts input{width:20px;height:20px;accent-color:var(--act);flex:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}

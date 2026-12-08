@@ -1,4 +1,5 @@
 import { DEFAULT_MOVES, EDITABLE, minFor, type Move, type MoveTable } from './moves';
+import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/input';
 
 const KEY = 'lml-moves';
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -46,6 +47,47 @@ export function saveMoves(table: MoveTable): void {
 export function clearMoves(): void {
   try {
     localStorage.removeItem(KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+const BIND_KEY = 'lml-bindings';
+
+/** Default bindings merged with any saved in this browser; unknown or malformed entries are ignored. */
+export function loadBindings(): Bindings {
+  const b = defaultBindings();
+  let saved: { keys?: Record<string, unknown>; pad?: Record<string, unknown> } = {};
+  try {
+    const raw = localStorage.getItem(BIND_KEY);
+    if (raw) saved = JSON.parse(raw) ?? {};
+  } catch {
+    /* storage unavailable or corrupt: use defaults */
+  }
+  for (const { id } of BUTTONS) {
+    const k = saved.keys?.[id];
+    if (Array.isArray(k)) {
+      const codes = k.filter((c): c is string => typeof c === 'string').slice(0, KEY_SLOTS);
+      while (codes.length < KEY_SLOTS) codes.push('');
+      b.keys[id] = codes;
+    }
+    const p = saved.pad?.[id];
+    if (typeof p === 'number' && Number.isInteger(p) && p >= -1 && p < 32) b.pad[id] = p;
+  }
+  return b;
+}
+
+export function saveBindings(b: Bindings): void {
+  try {
+    localStorage.setItem(BIND_KEY, JSON.stringify(b));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearBindings(): void {
+  try {
+    localStorage.removeItem(BIND_KEY);
   } catch {
     /* ignore */
   }

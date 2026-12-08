@@ -17,10 +17,10 @@ export function updatePlayer(g: Game): void {
   if (p.st === 'hit') {
     if (--p.t <= 0) p.st = 'free';
   } else if (p.st === 'back') {
-    if (--p.t <= 0) p.st = input.held('l') ? 'guard' : 'free';
+    if (--p.t <= 0) p.st = input.held('guard') ? 'guard' : 'free';
   } else if (p.st === 'move' && p.mv) {
     stepMove(g, p.mv);
-  } else if (!p.air && input.held('l')) {
+  } else if (!p.air && input.held('guard')) {
     p.st = 'guard';
     p.vx *= 0.6;
     p.face = towardDummy;

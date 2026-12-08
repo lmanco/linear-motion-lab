@@ -1,5 +1,5 @@
 import './style.css';
-import { loadMoves } from './data/storage';
+import { loadBindings, loadMoves } from './data/storage';
 import { Sfx } from './engine/audio';
 import { STEP_MS } from './engine/constants';
 import { Game } from './engine/game';
@@ -10,7 +10,7 @@ import { Panel } from './ui/panel';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 const opt: Options = { box: false, slow: false, whiff: false, arcReq: true, mute: false, mode: 'stand' };
-const input = new Input();
+const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
 const game = new Game(loadMoves(), opt, input, sfx);
 const renderer = new Renderer(canvas);
@@ -24,6 +24,7 @@ const setPaused = (v: boolean) => {
 const panel = new Panel(game, { togglePause: () => setPaused(!paused), reset: () => game.reset() });
 
 input.onPress = () => sfx.unlock();
+input.onPadChange = (connected) => game.note(connected ? 'Gamepad connected' : 'Gamepad disconnected');
 input.attach(window, document.getElementById('touch'));
 canvas.addEventListener('pointerdown', () => {
   canvas.focus({ preventScroll: true });
@@ -32,20 +33,20 @@ canvas.addEventListener('pointerdown', () => {
 
 /** Turns newly pressed buttons into lab commands or buffered battle actions. */
 function handlePresses(): void {
-  for (const k of input.poll()) {
-    switch (k) {
-      case 'p': setPaused(!paused); break;
-      case 'o': if (paused) stepOnce = true; break;
-      case 'r': game.reset(); break;
-      case 'h': opt.box = !opt.box; panel.syncHitboxToggle(); break;
-      case 'j': game.queue('atk'); break;
-      case 'k': game.queue('arte', input.aim()); break;
-      case 'u': game.queue('arc'); break;
-      case ' ': game.queue('jump'); break;
-      case 'a':
-      case 'd':
+  for (const b of input.poll()) {
+    switch (b) {
+      case 'pause': setPaused(!paused); break;
+      case 'step': if (paused) stepOnce = true; break;
+      case 'reset': game.reset(); break;
+      case 'boxes': opt.box = !opt.box; panel.syncHitboxToggle(); break;
+      case 'atk': game.queue('atk'); break;
+      case 'arte': game.queue('arte', input.aim()); break;
+      case 'arc': game.queue('arc'); break;
+      case 'jump': game.queue('jump'); break;
+      case 'left':
+      case 'right':
         // Tap away from the dummy while guarding to backstep.
-        if (input.held('l') && (k === 'a' ? -1 : 1) === -game.p.face) game.queue('back');
+        if (input.held('guard') && (b === 'left' ? -1 : 1) === -game.p.face) game.queue('back');
         break;
     }
   }

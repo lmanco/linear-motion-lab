@@ -14,20 +14,24 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - Guard, and a backstep with invulnerable frames
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
-- Keyboard, gamepad and touch controls
+- Keyboard, gamepad and touch controls, all rebindable
 
 ## Controls
+
+Made for a PlayStation-style gamepad; any standard pad works with the same button positions. Every action can be rebound for keyboard and gamepad in the **Controls** card under the arena, and bindings are saved in the browser.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Move | A / D or arrows | Left stick or d-pad |
-| Jump | Space | A |
-| Base attack (chain ×3) | J | X |
-| Arte (aim with W or S) | K | B |
-| Arcane arte (after an arte) | U | Y |
-| Guard / backstep | L, then tap away from the dummy | Shoulder buttons |
-| Pause / step / reset | P / O / R | Start pauses |
+| Jump | Space | L1 |
+| Base attack (chain ×3) | J | ✕ |
+| Arte (aim with up or down) | K | ○ |
+| Arcane arte (after an arte) | U | △ |
+| Guard / backstep | L, then tap away from the dummy | □, then tap away |
+| Pause / step / reset | P / O / R | Options pauses |
 | Hitboxes | H | |
+
+The **Gamepad** card shows whether a pad is detected (browsers only report one after you press a button) and which buttons and stick values it reads.
 
 ## Running locally
 
@@ -43,10 +47,10 @@ npm run build      # production build into dist/
 ```
 src/
   data/moves.ts        frame data for every move: the file you tune
-  data/storage.ts      saves move-table edits in localStorage
+  data/storage.ts      saves move-table edits and bindings in localStorage
   engine/constants.ts  physics, buffer, cancel and dummy tuning
   engine/game.ts       battle state, input buffer, cancel rules, hits, combos
-  engine/input.ts      keyboard, gamepad and touch input
+  engine/input.ts      keyboard, gamepad and touch input, bindings
   engine/audio.ts      synthesized sound effects
   entities/player.ts   player states, moves and physics
   entities/dummy.ts    training dummy behaviour

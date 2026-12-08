@@ -1,5 +1,6 @@
 import { DEFAULT_MOVES, EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey, type MoveId } from '../data/moves';
-import { clearMoves, loadMoves, saveMoves } from '../data/storage';
+import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves } from '../data/storage';
+import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn } from '../engine/input';
 import type { Game } from '../engine/game';
 import type { DummyMode, Options } from '../engine/types';
 
@@ -20,6 +21,7 @@ export class Panel {
     move: $('rMove'), frame: $('rFrame'), phase: $('rPhase'), cancel: $('rCancel'),
     tp: $('rTp'), last: $('rLast'), best: $('rBest'),
   };
+  private pad = { st: $('padSt'), held: $('padHeld'), axes: $('padAxes'), warn: $('padWarn') };
 
   constructor(private g: Game, hooks: PanelHooks) {
     const opt = g.opt;
@@ -57,11 +59,82 @@ export class Panel {
     });
     $('tb').addEventListener('input', (e) => this.onEdit(e.target as HTMLInputElement));
     this.renderTable();
+
+    $('binds').addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLButtonElement>('button.bind');
+      if (el) this.startRebind(el);
+    });
+    $('bBinds').addEventListener('click', () => {
+      clearBindings();
+      g.input.capture = null;
+      g.input.bindings = defaultBindings();
+      this.renderBinds();
+    });
+    this.renderBinds();
   }
 
   setPaused(paused: boolean): void {
     document.getElementById('arena')?.classList.toggle('p', paused);
     $('bPause').textContent = paused ? 'Resume' : 'Pause';
+  }
+
+  /** The keyboard and pad names for an action, for help text. */
+  private bound(id: Btn): string {
+    const b = this.g.input.bindings;
+    const keys = b.keys[id].filter(Boolean).map(keyName);
+    return [...keys, ...(b.pad[id] >= 0 ? [`pad ${padName(b.pad[id])}`] : [])].join(' / ') || 'unbound';
+  }
+
+  private renderBinds(): void {
+    const b = this.g.input.bindings;
+    const cell = (id: Btn, dev: 'key' | 'pad', slot: number, value: string) =>
+      `<td><button class="bind${value === '—' ? ' empty' : ''}" data-a="${id}" data-dev="${dev}" data-slot="${slot}" aria-label="${dev === 'key' ? 'Keyboard' : 'Gamepad'} binding for ${BUTTONS.find((x) => x.id === id)!.label}: ${value === '—' ? 'none' : value}">${value}</button></td>`;
+    $('binds').innerHTML = BUTTONS.map(({ id, label, lab }) => {
+      const keys = Array.from({ length: KEY_SLOTS }, (_, i) => cell(id, 'key', i, keyName(b.keys[id][i] ?? ''))).join('');
+      return `<tr${lab ? ' class="lab"' : ''}><td>${label}</td>${keys}${cell(id, 'pad', 0, padName(b.pad[id]))}</tr>`;
+    }).join('');
+    const pz = document.querySelector('.pz');
+    if (pz) pz.innerHTML = `Paused. <kbd>${this.bound('pause')}</kbd> resumes, <kbd>${this.bound('step')}</kbd> steps one frame`;
+    this.canvas.setAttribute('aria-label',
+      `Battle arena. Move with ${this.bound('left')} and ${this.bound('right')}, attack with ${this.bound('atk')}, arte with ${this.bound('arte')}, arcane arte with ${this.bound('arc')}, guard with ${this.bound('guard')}, jump with ${this.bound('jump')}.`);
+  }
+
+  /** Waits for the next key or pad button and binds it to the clicked action. */
+  private startRebind(el: HTMLButtonElement): void {
+    const input = this.g.input;
+    const id = el.dataset.a as Btn;
+    const dev = el.dataset.dev as 'key' | 'pad';
+    const slot = Number(el.dataset.slot);
+    if (el.classList.contains('wait')) {
+      input.capture = null;
+      this.renderBinds();
+      return;
+    }
+    this.renderBinds();
+    const live = $('binds').querySelector<HTMLButtonElement>(`button[data-a="${id}"][data-dev="${dev}"][data-slot="${slot}"]`)!;
+    live.classList.add('wait');
+    live.textContent = dev === 'key' ? 'Press a key' : 'Press a button';
+    live.focus({ preventScroll: true });
+    input.capture = {
+      device: dev,
+      done: (v) => {
+        const b = input.bindings;
+        if (v !== null) {
+          if (dev === 'key') {
+            const code = String(v);
+            // A key belongs to one action: take it from wherever it was.
+            if (code) for (const k of Object.keys(b.keys) as Btn[]) b.keys[k] = b.keys[k].map((c) => (c === code ? '' : c));
+            b.keys[id][slot] = code;
+          } else {
+            const n = Number(v);
+            for (const k of Object.keys(b.pad) as Btn[]) if (b.pad[k] === n) b.pad[k] = -1;
+            b.pad[id] = n;
+          }
+          saveBindings(b);
+        }
+        this.renderBinds();
+      },
+    };
   }
 
   syncHitboxToggle(): void {
@@ -80,6 +153,20 @@ export class Panel {
     this.out.tp.textContent = String(Math.floor(p.tp));
     this.out.last.textContent = g.lastCombo ? `${g.lastCombo.hits} hits, ${g.lastCombo.dmg} damage` : '—';
     this.out.best.textContent = g.best ? `${g.best} damage` : '—';
+    this.padReadout();
+  }
+
+  private padReadout(): void {
+    const info = this.g.input.padInfo();
+    const st = info
+      ? `${info.id.replace(/\s*\(.*?Vendor.*$/i, '') || 'Gamepad'}${info.connected > 1 ? ` (pad ${info.index + 1} of ${info.connected})` : ''}`
+      : 'No gamepad yet. Connect one and press any button.';
+    const held = info ? info.held.map(padName).join(' ') || '—' : '—';
+    const axes = info ? `${(info.axes[0] ?? 0).toFixed(2)}, ${(info.axes[1] ?? 0).toFixed(2)}` : '—';
+    if (this.pad.st.textContent !== st) this.pad.st.textContent = st;
+    if (this.pad.held.textContent !== held) this.pad.held.textContent = held;
+    if (this.pad.axes.textContent !== axes) this.pad.axes.textContent = axes;
+    this.pad.warn.hidden = !info || info.mapping === 'standard';
   }
 
   private refocus(): void {
