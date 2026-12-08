@@ -1,6 +1,6 @@
 # Linear Motion Lab
 
-A greybox action battle engine inspired by the Tales series' Linear Motion Battle System. It's built as a training room: you fight a dummy on one line, with a frame meter, hitbox overlay and editable frame data.
+A greybox action battle engine inspired by the Tales series' Linear Motion Battle System. It has two modes: a training room, where you fight a dummy on one line with a frame meter, hitbox overlay and editable frame data, and a battle against a group of enemies on a wider, scrolling stage.
 
 **Play it:** https://lmanco.github.io/linear-motion-lab/
 
@@ -14,6 +14,8 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - An eight-frame input buffer, hitstop scaled to damage, screen shake, launchers and juggles with gravity that grows with combo length, knockdowns
 - Guard, and a backstep with invulnerable frames
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
+- Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; victory when all are down
+- Hitstop per fighter: only the attacker and defender freeze, except for arcane artes
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
 - Keyboard, gamepad and touch controls, all rebindable
 
@@ -29,6 +31,7 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Arcane arte | U | △ |
 | Guard / backstep | L, then tap backward | □, then tap backward |
 | Jump (add a side for forward or back) | L + W | □ + up |
+| Cycle target | Space | R1 |
 | Pause / step / reset | P / O / R | Options pauses |
 | Hitboxes | H | |
 
@@ -48,7 +51,8 @@ npm run build      # production build into dist/
 ```
 src/
   data/characters/     one file per playable character: stats, look, moves, slots
-  data/enemies/        one file per enemy type (the training dummy for now)
+  data/enemies/        one file per enemy type: stats, moves, AI behaviour
+  data/encounters.ts   battles: stage width, who stands where
   data/roster.ts       registry of characters and enemies
   data/party.config.ts party members and names (override names in .env.local)
   data/moves.ts        the Move type: frame data fields
@@ -56,9 +60,9 @@ src/
   battle/battle.ts     battle state, fighters, update order, projectiles
   battle/fighter.ts    the Fighter model shared by party and enemies
   battle/actions.ts    input buffer, move slots, cancel rules
-  battle/motion.ts     fighter states, physics, move frames, hit checks
+  battle/motion.ts     fighter states, physics, move frames, the hit pass
   battle/hits.ts       guard, counter hits, damage, knockback
-  control/             controllers: human input and AI (the dummy)
+  control/             controllers: human input, enemy AI, the dummy
   engine/constants.ts  physics, buffer, cancel and dummy tuning
   engine/input.ts      keyboard, gamepad and touch input, bindings
   engine/audio.ts      synthesized sound effects

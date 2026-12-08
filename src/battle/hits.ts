@@ -1,5 +1,5 @@
 import type { Move } from '../data/moves';
-import { BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, KNOCKDOWN_FRAMES } from '../engine/constants';
+import { AGGRO_WINDOW, BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, KNOCKDOWN_FRAMES, TP_ON_KILL } from '../engine/constants';
 import type { EnemyDef } from '../data/defs';
 import type { Battle } from './battle';
 import type { Fighter } from './fighter';
@@ -13,13 +13,29 @@ export const damageOf = (m: Move, att: Fighter, def: Fighter): number =>
   Math.round((m.dmg * att.char.stats.atk) / def.char.stats.def);
 
 /**
+ * Hitstop for a hit: tier 2 freezes the whole battle; otherwise only the
+ * fighters involved freeze (the attacker not for projectiles), so other
+ * fights on the field keep going.
+ */
+function hitstop(b: Battle, att: Fighter, def: Fighter, frames: number, m: Move, freeze: boolean): void {
+  if (m.tier === 2) {
+    b.stop = Math.max(b.stop, frames);
+    return;
+  }
+  def.stop = Math.max(def.stop, frames);
+  if (freeze) att.stop = Math.max(att.stop, frames);
+}
+
+/**
  * Applies a hit (or a guarded hit) of move m from att to def.
  * dir is the direction of the hit (+1 pushes right); (hx, hy) is where the spark goes.
+ * freeze: the attacker shares the hitstop (false for projectiles).
  */
 export function strike(
   b: Battle, att: Fighter, def: Fighter, m: Move, dir: number, fin: [number, number] | null,
-  hx: number, hy: number, confirms: boolean,
+  hx: number, hy: number, confirms: boolean, freeze = true,
 ): void {
+  const seen = att === b.controlled || def === b.controlled;
   const guarding = !def.air && (def.st === 'guard' || def.st === 'blk') && def.face === -dir;
   if (confirms) att.conf = true;
 
@@ -31,7 +47,7 @@ export function strike(
     }
     def.vx = dir * (m.bpush ?? m.kx * BLOCK_PUSH);
     def.flash = 3;
-    b.stop = 4;
+    hitstop(b, att, def, 4, m, freeze);
     b.spark(hx, hy, GUARD_SPARK, 6);
     b.sfx.play('block');
     b.note(def.team === 'party' ? 'Guard' : 'Guarded');
@@ -53,6 +69,9 @@ export function strike(
   if (def.st !== 'hit') def.juggle = 0;
   def.juggle++;
   if (!(def.char as EnemyDef).dummy) def.hp = Math.max(0, def.hp - dmg);
+  def.hurtBy.push({ uid: att.uid, dmg, f: b.frame });
+  while (def.hurtBy.length && b.frame - def.hurtBy[0].f > AGGRO_WINDOW) def.hurtBy.shift();
+  if (!b.isTraining && att.team === 'party' && m.tier === 0) att.tp = Math.min(att.char.stats.tp, att.tp + att.char.tpOnHit);
 
   def.st = 'hit';
   def.mv = null;
@@ -76,11 +95,27 @@ export function strike(
     b.dust(def.x);
     b.leftHitstun(def);
   }
+  // Enemies are defeated at 0 HP (party KO comes with revives in M10).
+  if (def.hp <= 0 && def.team === 'enemy' && !def.dying) defeat(b, def);
 
-  b.stop = m.stop ?? Math.min(12, 4 + Math.round(dmg / 20));
-  b.shake = Math.max(b.shake, m.tier === 2 ? 9 : 3 + dmg / 30);
+  hitstop(b, att, def, m.stop ?? Math.min(12, 4 + Math.round(dmg / 20)), m, freeze);
+  if (seen || m.tier === 2) b.shake = Math.max(b.shake, m.tier === 2 ? 9 : 3 + dmg / 30);
   b.spark(hx, hy, m.tier === 0 && att.char.look.spark ? att.char.look.spark : TIER_SPARK[m.tier], 10 + m.tier * 5);
   const hurtParty = def.team === 'party';
   b.numbers.push({ x: def.x + (b.rng.next() * 24 - 12), y: def.y - 108, v: dmg, t: 42, c: hurtParty ? PARTY_HURT : undefined });
   b.sfx.play('hit', hurtParty ? 0.8 : m.tier ? 1.3 : 1);
+}
+
+/** HP ran out: knocked into the air, then KO once it lands and gets up no more. */
+function defeat(b: Battle, def: Fighter): void {
+  def.dying = true;
+  if (def.st !== 'down') {
+    def.st = 'hit';
+    def.air = true;
+    def.vy = Math.min(def.vy, -6);
+  }
+  b.retarget(def);
+  if (!b.isTraining)
+    for (const p of b.fighters)
+      if (p.team === 'party') p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
 }

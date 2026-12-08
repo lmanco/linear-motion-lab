@@ -33,6 +33,7 @@ export class HumanController implements Controller {
       case 'atk': b.queue(f, 'atk', i.aim()); break;
       case 'arte': b.queue(f, 'arte', i.aim()); break;
       case 'arc': b.queue(f, 'arc'); break;
+      case 'target': b.cycleTarget(f); break;
       // Jump is guard + up, in either order.
       case 'up': if (i.held('guard')) this.jump(b, f); break;
       case 'guard': if (i.held('up')) this.jump(b, f); break;

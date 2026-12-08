@@ -1,12 +1,17 @@
 import type { Battle } from '../battle/battle';
-import type { Fighter } from '../battle/fighter';
+import { alive, type Fighter } from '../battle/fighter';
+import type { EnemyDef } from '../data/defs';
 import { phaseOf } from '../data/moves';
-import { GROUND_Y, H, STAGE_L, STAGE_R, W } from '../engine/constants';
+import { GROUND_Y, H, KO_FADE, W } from '../engine/constants';
 import { hitbox, hurtbox, projectileBox } from '../engine/geometry';
 import type { Body, MeterCode } from '../engine/types';
 
 const FONT = '"Saira Semi Condensed", sans-serif';
 const SCALE = 2;
+/** The body size the capsule art is drawn at; other sizes scale it. */
+const BASE_BODY = { w: 42, h: 94 };
+/** How far past the walls the camera may show. */
+const CAM_EDGE = 40;
 
 export const METER_COLORS: Record<MeterCode, string> = {
   i: '#3a3449', s: '#3fcf9b', a: '#ff4d7e', r: '#7c85ff', c: '#ffcf5a', v: '#ffffff', h: '#f08a5d', g: '#7fd8ff',
@@ -24,6 +29,8 @@ export class Renderer {
   private camZ = 1;
   private camX = W / 2;
   private camY = 300;
+  /** Horizontal scroll: the left edge of the view in arena pixels. */
+  private scrollX: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.width = W * SCALE;
@@ -33,9 +40,15 @@ export class Renderer {
 
   draw(g: Battle): void {
     const cx = this.ctx;
+    // Follow the controlled fighter on stages wider than the screen.
+    const lo = g.stage.l - CAM_EDGE;
+    const hi = g.stage.r + CAM_EDGE - W;
+    const want = hi <= lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, g.controlled.x - W / 2));
+    this.scrollX = this.scrollX === null || g.frame === 0 ? want : this.scrollX + (want - this.scrollX) * 0.15;
+    const sx = this.scrollX;
     const z = g.zoom > 0 ? g.zoomOn : null;
     this.camZ += ((z ? 1.12 : 1) - this.camZ) * 0.12;
-    this.camX += ((z ? z.x : W / 2) - this.camX) * 0.12;
+    this.camX += ((z ? z.x : sx + W / 2) - this.camX) * 0.12;
     this.camY += ((z ? z.y - 70 : 300) - this.camY) * 0.12;
 
     cx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -45,12 +58,13 @@ export class Renderer {
     cx.save();
     const sh = g.shake > 0.4 ? g.shake : 0;
     cx.translate((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+    cx.translate(-sx, 0);
     cx.translate(this.camX, this.camY);
     cx.scale(this.camZ, this.camZ);
     cx.translate(-this.camX, -this.camY);
 
-    this.stage();
-    for (const f of g.fighters) this.shadow(f);
+    this.stage(g, sx);
+    for (const f of g.fighters) this.shadow(f, f.char.body.w / BASE_BODY.w, f.st === 'ko' ? f.t / KO_FADE : 1);
     // Enemies behind, then projectiles, then the party, the controlled fighter on top.
     const order = [...g.fighters].sort((a, b) => rank(g, a) - rank(g, b));
     for (const f of order) {
@@ -60,6 +74,7 @@ export class Renderer {
     for (const f of order) {
       if (f.team === 'party') this.drawFighter(f);
     }
+    if (!g.isTraining) this.drawMarkers(g);
     this.drawParticles(g);
     this.drawNumbers(g);
     if (g.opt.box) this.drawBoxes(g);
@@ -68,16 +83,20 @@ export class Renderer {
     this.hud(g);
   }
 
-  private stage(): void {
+  private stage(g: Battle, sx: number): void {
     const cx = this.ctx;
+    const { l, r } = g.stage;
+    // Everything the view (plus zoom and shake slack) can show.
+    const x0 = Math.floor((sx - 80) / 160) * 160;
+    const x1 = sx + W + 80;
     const wall = cx.createLinearGradient(0, 0, 0, GROUND_Y);
     wall.addColorStop(0, '#1a1622');
     wall.addColorStop(1, '#262033');
     cx.fillStyle = wall;
-    cx.fillRect(-80, -80, W + 160, GROUND_Y + 80);
+    cx.fillRect(x0, -80, x1 - x0, GROUND_Y + 80);
 
     cx.lineWidth = 1;
-    for (let x = 0; x <= W; x += 40) {
+    for (let x = x0; x <= x1; x += 40) {
       cx.strokeStyle = x % 160 === 0 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)';
       cx.beginPath();
       cx.moveTo(x + 0.5, -80);
@@ -87,36 +106,37 @@ export class Renderer {
     for (let y = GROUND_Y; y > -80; y -= 40) {
       cx.strokeStyle = (GROUND_Y - y) % 160 === 0 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.03)';
       cx.beginPath();
-      cx.moveTo(-80, y + 0.5);
-      cx.lineTo(W + 80, y + 0.5);
+      cx.moveTo(x0, y + 0.5);
+      cx.lineTo(x1, y + 0.5);
       cx.stroke();
     }
     cx.fillStyle = '#100d16';
-    cx.fillRect(-80, GROUND_Y, W + 160, H);
+    cx.fillRect(x0, GROUND_Y, x1 - x0, H);
     cx.fillStyle = '#4a4160';
-    cx.fillRect(-80, GROUND_Y, W + 160, 2);
+    cx.fillRect(x0, GROUND_Y, x1 - x0, 2);
     cx.strokeStyle = '#3a3349';
-    for (let x = STAGE_L; x <= STAGE_R; x += 40) {
+    for (let x = l; x <= r; x += 40) {
+      if (x < x0 || x > x1) continue;
       cx.beginPath();
       cx.moveTo(x + 0.5, GROUND_Y + 6);
-      cx.lineTo(x + 0.5, GROUND_Y + ((x - STAGE_L) % 160 === 0 ? 20 : 12));
+      cx.lineTo(x + 0.5, GROUND_Y + ((x - l) % 160 === 0 ? 20 : 12));
       cx.stroke();
     }
     cx.fillStyle = 'rgba(255,255,255,.05)';
-    cx.fillRect(STAGE_L - 3, 0, 3, GROUND_Y);
-    cx.fillRect(STAGE_R, 0, 3, GROUND_Y);
+    cx.fillRect(l - 3, 0, 3, GROUND_Y);
+    cx.fillRect(r, 0, 3, GROUND_Y);
     if (this.camZ > 1.01) {
       cx.fillStyle = `rgba(8,5,14,${(this.camZ - 1) * 4})`;
-      cx.fillRect(-80, -80, W + 160, H + 160);
+      cx.fillRect(x0, -80, x1 - x0, H + 160);
     }
   }
 
-  private shadow(e: Body): void {
+  private shadow(e: Body, size = 1, alpha = 1): void {
     const cx = this.ctx;
     const k = Math.max(0.35, 1 - (GROUND_Y - e.y) / 300);
-    cx.fillStyle = 'rgba(0,0,0,.45)';
+    cx.fillStyle = `rgba(0,0,0,${0.45 * alpha})`;
     cx.beginPath();
-    cx.ellipse(e.x, GROUND_Y + 3, 30 * k, 7 * k, 0, 0, Math.PI * 2);
+    cx.ellipse(e.x, GROUND_Y + 3, 30 * k * size, 7 * k, 0, 0, Math.PI * 2);
     cx.fill();
   }
 
@@ -128,14 +148,15 @@ export class Renderer {
   }
 
   /** A capsule body with a head and an eye that shows facing. */
-  private fighter(e: Body, down: boolean, light: string, dark: string, lean: number, alpha = 1): void {
+  private fighter(e: Body, down: boolean, light: string, dark: string, lean: number, alpha = 1, kw = 1, kh = 1): void {
     const cx = this.ctx;
     cx.save();
     cx.translate(e.x, e.y);
     if (down) {
-      cx.translate(0, -21);
+      cx.translate(0, -21 * kw);
       cx.rotate((-e.face * Math.PI) / 2);
     } else cx.rotate(lean);
+    cx.scale(kw, kh);
     cx.globalAlpha = alpha;
     const w = 40 + e.sq;
     const h = 62 - e.sq;
@@ -245,6 +266,8 @@ export class Renderer {
     const m = f.st === 'move' ? f.mv : null;
     const ph = m ? phaseOf(m, f.mf) : null;
     const club = look.weapon === 'club';
+    const kw = f.char.body.w / BASE_BODY.w;
+    const kh = f.char.body.h / BASE_BODY.h;
     const lean = f.st === 'hit'
       ? f.face * (club ? -0.18 : -0.2)
       : ph === 's' ? f.face * (club ? -0.12 : -0.08)
@@ -257,26 +280,55 @@ export class Renderer {
       cx.globalAlpha = 0.8;
       cx.beginPath();
       const c = mirror(0, f.face);
-      cx.arc(f.x + f.face * 6, f.y - 52, 48, c - 0.9, c + 0.9);
+      cx.arc(f.x + f.face * 6 * kw, f.y - 52 * kh, 48 * kh, c - 0.9, c + 0.9);
       cx.stroke();
       cx.restore();
     }
-    const down = f.st === 'down';
-    this.fighter(f, down, look.light, look.dark, lean, f.inv > 0 ? 0.5 : 1);
+    const ko = f.st === 'ko';
+    const down = f.st === 'down' || ko;
+    this.fighter(f, down, look.light, look.dark, lean, ko ? Math.max(0, f.t / KO_FADE) : f.inv > 0 ? 0.5 : 1, kw, kh);
     if (!down) {
       const trailColor = m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : club ? (look.spark ?? '#ffffff') : '#ffffff';
       const trail = ph === 'a' && m ? (m.spin ? 2 : 1) : 0;
       const a = club ? this.clubAngle(f) : this.swordAngle(f);
       const a0 = club ? -2.2 : m?.sw?.[0] ?? -1.4;
-      this.blade(f.x + f.face * 14, f.y - 44, f.face, a, look.reach, look.blade, trail, a0, trailColor);
+      this.blade(f.x + f.face * 14 * kw, f.y - 44 * kh, f.face, a, look.reach, look.blade, trail, a0, trailColor);
     }
     // Wind-up warning over enemies.
     if (f.team === 'enemy' && ph === 's') {
       cx.fillStyle = '#ff4d7e';
       cx.font = `700 30px ${FONT}`;
       cx.textAlign = 'center';
-      cx.fillText('!', f.x, f.y - 118);
+      cx.fillText('!', f.x, f.y - f.char.body.h - 24);
     }
+  }
+
+  /** The controlled fighter's target chevron, and HP bars over hurt enemies. */
+  private drawMarkers(g: Battle): void {
+    const cx = this.ctx;
+    for (const f of g.fighters) {
+      if (f.team !== 'enemy' || !alive(f) || (f.char as EnemyDef).dummy || f.hp >= f.char.stats.hp) continue;
+      const w = 56;
+      const y = f.y - f.char.body.h - 30;
+      cx.fillStyle = 'rgba(20,17,27,.8)';
+      cx.fillRect(f.x - w / 2 - 1, y - 1, w + 2, 7);
+      cx.fillStyle = '#f08a5d';
+      cx.fillRect(f.x - w / 2, y, w * (f.hp / f.char.stats.hp), 5);
+    }
+    const t = g.targetOf(g.controlled);
+    if (!t) return;
+    const bob = Math.sin(g.frame / 8) * 3;
+    const y = (t.st === 'down' ? t.y - 50 : t.y - t.char.body.h - 44) + bob;
+    cx.fillStyle = '#ffcf5a';
+    cx.strokeStyle = '#14111b';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.moveTo(t.x - 11, y - 10);
+    cx.lineTo(t.x + 11, y - 10);
+    cx.lineTo(t.x, y + 2);
+    cx.closePath();
+    cx.stroke();
+    cx.fill();
   }
 
   private drawParticles(g: Battle): void {
@@ -358,6 +410,22 @@ export class Renderer {
     bar(36, 'HP', p.hp / p.char.stats.hp, '#64b5ff');
     bar(56, 'TP', p.tp / p.char.stats.tp, '#ffcf5a');
 
+    // The target's name and HP, top centre (battles only: the dummy can't lose HP).
+    const t = g.isTraining ? undefined : g.targetOf(p);
+    if (t) {
+      cx.textAlign = 'center';
+      cx.font = `700 16px ${FONT}`;
+      cx.fillStyle = '#eee9f3';
+      cx.fillText(t.name, W / 2, 24);
+      cx.fillStyle = '#2a2435';
+      this.roundRect(W / 2 - 110, 32, 220, 8, 4);
+      cx.fill();
+      cx.fillStyle = '#f08a5d';
+      this.roundRect(W / 2 - 110, 32, 220 * Math.max(0, t.hp / t.char.stats.hp), 8, 4);
+      cx.fill();
+      cx.textAlign = 'left';
+    }
+
     const live = g.combo.hits > 0 && g.fighters.some((f) => f.team === 'enemy' && f.st === 'hit');
     const shown = live ? g.combo : g.comboShow > 0 ? g.lastCombo : null;
     if (shown) {
@@ -379,8 +447,19 @@ export class Renderer {
       cx.textAlign = 'center';
       cx.font = `700 22px ${FONT}`;
       cx.fillStyle = '#ffcf5a';
-      cx.fillText(g.message.text, W / 2, 48);
+      cx.fillText(g.message.text, W / 2, g.isTraining ? 48 : 68);
       cx.globalAlpha = 1;
+    }
+    if (g.outcome === 'win') {
+      cx.textAlign = 'center';
+      cx.fillStyle = 'rgba(20,17,27,.6)';
+      cx.fillRect(0, H / 2 - 56, W, 96);
+      cx.font = `700 64px ${FONT}`;
+      cx.fillStyle = '#ffcf5a';
+      cx.fillText('Victory', W / 2, H / 2 + 8);
+      cx.font = `600 16px ${FONT}`;
+      cx.fillStyle = '#d8d0e4';
+      cx.fillText('Reset to fight again', W / 2, H / 2 + 32);
     }
     cx.textAlign = 'left';
     cx.font = `600 14px ${FONT}`;

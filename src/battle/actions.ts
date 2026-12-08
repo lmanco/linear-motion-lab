@@ -17,6 +17,7 @@ function pick(f: Fighter, act: ActionKind, dir: Aim): string | null {
 function startMove(b: Battle, f: Fighter, m: Move): void {
   const h = f.intent.h;
   if (h) f.face = h > 0 ? 1 : -1;
+  else if (f.intent.face) f.face = f.intent.face;
   f.st = 'move';
   f.mv = m;
   f.mf = 0;

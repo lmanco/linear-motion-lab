@@ -1,0 +1,28 @@
+import type { EnemyDef } from '../defs';
+import { noSlots } from '../defs';
+
+/** Slow brute: lots of HP, heavy blows, guards often, launches. */
+export const THORNBACK: EnemyDef = {
+  id: 'thornback',
+  name: 'Thornback',
+  role: 'enemy',
+  stats: { hp: 1400, tp: 0, atk: 110, def: 120, matk: 60, mdef: 90, agl: 70, luck: 80 },
+  motion: { walk: 1.6, jumpVy: 0, jumpVx: 0, weight: 1.4 },
+  tpOnHit: 0,
+  body: { w: 56, h: 110 },
+  look: { light: '#9fb67a', dark: '#4f6a34', weapon: 'club', reach: 58, blade: '#b7a98d', spark: '#f08a5d' },
+  moves: [
+    { id: 'smash', name: 'Thorn Smash', inp: 'Thornback', tier: 0, s: 20, a: 5, r: 26, dmg: 110, stun: 26, kx: 6, ky: 0, tp: 0, box: [10, -104, 86, 84], next: 'smash2', lunge: 1 },
+    { id: 'smash2', name: 'Thorn Smash II', inp: 'Thornback', tier: 0, s: 12, a: 5, r: 30, dmg: 90, stun: 26, kx: 7, ky: 0, tp: 0, box: [10, -96, 90, 80], lunge: 2 },
+    { id: 'heave', name: 'Root Heave', inp: 'Thornback', tier: 0, s: 24, a: 6, r: 30, dmg: 90, stun: 30, kx: 2, ky: -11, tp: 0, box: [6, -132, 72, 120] },
+  ],
+  slots: {
+    ground: { base: { ...noSlots(), n: 'smash', up: 'heave' }, arte: noSlots(), arcane: null },
+    air: { base: noSlots(), arte: noSlots(), arcane: null },
+  },
+  behaviour: {
+    reaction: 16, think: [30, 60], rest: 50,
+    weights: { approach: 3, attack: 4, keepAway: 0, wait: 3 },
+    preferred: 90, keepDistance: 0, guardChance: 0.45, chainChance: 0.8,
+  },
+};

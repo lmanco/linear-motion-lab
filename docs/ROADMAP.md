@@ -728,6 +728,12 @@ is on.
 enemies hits both; killing the target moves the marker; combo counter is right
 across targets; training mode unchanged.
 
+**Shipped:** as above. The mode select is two links (`#training`, `#battle`)
+that reload the page. Cycle target is Space / R1 (not A). Enemies rest after
+each attack (`Behaviour.rest`). Party HP only clamps at 0 until KO and defeat
+land (M4, M10). Small known difference in training: a projectile hit no longer
+freezes its shooter.
+
 ### M4. Battle flow and results
 
 - Intro, victory, defeat, results screen (time, max combo, damage dealt and

@@ -76,9 +76,31 @@ export interface CharacterDef {
   slots: Slots;
 }
 
+/** How an enemy's AI plays. Frames are at 60 fps; distances in arena pixels. */
+export interface Behaviour {
+  /** Frames between seeing an attack start and being able to guard it. */
+  reaction: number;
+  /** Frames between decisions, picked at random in this range. */
+  think: [number, number];
+  /** Frames at least before deciding again after an attack ends. */
+  rest: number;
+  /** Relative weights of what to do at each decision. */
+  weights: { approach: number; attack: number; keepAway: number; wait: number };
+  /** Distance it likes to fight at. */
+  preferred: number;
+  /** Backs off when the target is closer than this (0: never). */
+  keepDistance: number;
+  /** Chance to guard an attack it reacted to in time. */
+  guardChance: number;
+  /** Chance to press on into its chain after a hit. */
+  chainChance: number;
+}
+
 export interface EnemyDef extends CharacterDef {
   /** Training dummy: takes hits but never loses HP. */
   dummy?: true;
+  /** AI for real enemies (the dummy has its own modes). */
+  behaviour?: Behaviour;
 }
 
 /** Slots with nothing in them, to fill in per direction. */

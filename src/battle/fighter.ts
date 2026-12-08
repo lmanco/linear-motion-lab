@@ -7,8 +7,17 @@ import { idleIntent, type Intent } from '../control/intent';
 /**
  * free: neutral (walking, airborne). guard: holding guard. blk: blockstun.
  * move: performing a move. back: backstep. hit: hitstun (or juggled). down: knocked down.
+ * ko: defeated, fading out (enemies are removed when it ends).
  */
-export type FighterState = 'free' | 'guard' | 'blk' | 'move' | 'back' | 'hit' | 'down';
+export type FighterState = 'free' | 'guard' | 'blk' | 'move' | 'back' | 'hit' | 'down' | 'ko';
+
+/** Damage a fighter took from someone, for enemy aggro. */
+export interface Hurt {
+  uid: number;
+  dmg: number;
+  /** Battle frame it happened on. */
+  f: number;
+}
 
 /** One runtime model for party members, enemies and the training dummy. */
 export interface Fighter extends Body {
@@ -41,7 +50,18 @@ export interface Fighter extends Body {
   target: number | null;
   /** Namespaced move ids per input slot. */
   slots: Slots;
+  /** Hitstop frames left for this fighter: it's frozen while above 0. */
+  stop: number;
+  /** Frames this fighter has been simulated (not counting its hitstop); stamps its input buffer. */
+  clock: number;
+  /** HP ran out: on its way to KO, no longer hit or targeted. */
+  dying: boolean;
+  /** Recent damage taken, newest last (enemies use it to pick who to chase). */
+  hurtBy: Hurt[];
 }
+
+/** Still in the fight: not defeated or on the way out. */
+export const alive = (f: Fighter): boolean => !f.dying && f.st !== 'ko';
 
 /** Copies a def's slot table with namespaced move ids. */
 function namespaceSlots(def: CharacterDef): Slots {
@@ -62,5 +82,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
+    stop: 0, clock: 0, dying: false, hurtBy: [],
   };
 }

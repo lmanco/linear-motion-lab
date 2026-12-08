@@ -2,7 +2,7 @@ import type { CharacterDef, EnemyDef } from '../data/defs';
 import { phaseOf, type MoveTable } from '../data/moves';
 import type { Sfx } from '../engine/audio';
 import {
-  BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, STAGE_L, STAGE_MARGIN, STAGE_R, TRAINING_TP_REGEN,
+  BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, STAGE_MARGIN, TRAINING_TP_REGEN,
 } from '../engine/constants';
 import { hurtbox, overlaps, projectileBox } from '../engine/geometry';
 import { Rng } from '../engine/rng';
@@ -11,9 +11,9 @@ import type {
 } from '../engine/types';
 import type { Controller } from '../control/intent';
 import { tryAct } from './actions';
-import { createFighter, type Fighter } from './fighter';
+import { alive, createFighter, type Fighter } from './fighter';
 import { strike } from './hits';
-import { stepFighter } from './motion';
+import { applyHits, findHits, stepFighter, type PendingHit } from './motion';
 
 const METER_LENGTH = 120;
 
@@ -22,6 +22,8 @@ export interface BattleSetup {
   enemies: { char: EnemyDef; x: number }[];
   /** Training room rules: TP and HP regen for the party. */
   training: boolean;
+  /** Stage edges in arena pixels. */
+  stage: { l: number; r: number };
 }
 
 /** Hands out a controller for each fighter when the battle (re)starts. */
@@ -35,8 +37,10 @@ export class Battle {
   private controllers = new Map<number, Controller>();
   /** Frames simulated, not counting hitstop. */
   frame = 0;
-  /** Hitstop frames left: the whole battle freezes. */
+  /** Battle-wide hitstop frames left (arcane hits): everything freezes. Other hits freeze only the fighters involved (Fighter.stop). */
   stop = 0;
+  /** Set once every enemy is defeated (training never ends). */
+  outcome: 'win' | null = null;
   shake = 0;
   /** Arcane camera zoom frames left, and who it zooms on. */
   zoom = 0;
@@ -82,6 +86,12 @@ export class Battle {
     this.zoom = 0;
     this.zoomOn = null;
     this.rng = new Rng(1);
+    this.outcome = null;
+    this.frame = 0;
+  }
+
+  get stage(): { l: number; r: number } {
+    return this.setup.stage;
   }
 
   get isTraining(): boolean {
@@ -92,8 +102,9 @@ export class Battle {
     return uid === null ? undefined : this.fighters.find((f) => f.uid === uid);
   }
 
+  /** Opponents still in the fight. */
   opponents(f: Fighter): Fighter[] {
-    return this.fighters.filter((o) => o.team !== f.team);
+    return this.fighters.filter((o) => o.team !== f.team && alive(o));
   }
 
   nearestOpponent(f: Fighter): Fighter | undefined {
@@ -104,7 +115,22 @@ export class Battle {
 
   /** The fighter f faces and aims at. */
   targetOf(f: Fighter): Fighter | undefined {
-    return this.byUid(f.target) ?? this.nearestOpponent(f);
+    const t = this.byUid(f.target);
+    return t && alive(t) ? t : this.nearestOpponent(f);
+  }
+
+  /** Everyone aiming at a defeated fighter picks the nearest opponent instead. */
+  retarget(gone: Fighter): void {
+    for (const f of this.fighters) if (f.target === gone.uid) f.target = this.nearestOpponent(f)?.uid ?? null;
+  }
+
+  /** Moves f's target to the next opponent to the right, wrapping around. */
+  cycleTarget(f: Fighter): void {
+    const list = this.opponents(f).sort((a, c) => a.x - c.x || a.uid - c.uid);
+    if (!list.length) return;
+    const i = list.findIndex((o) => o.uid === f.target);
+    f.target = list[(i + 1) % list.length].uid;
+    this.sfx.play('target');
   }
 
   note(text: string): void {
@@ -113,7 +139,7 @@ export class Battle {
 
   /** Records a button press in a fighter's input buffer. */
   queue(f: Fighter, act: ActionKind, dir: Aim = null): void {
-    f.buffer = { act, dir, t: this.frame };
+    f.buffer = { act, dir, t: f.clock };
   }
 
   /** True while f's current move can be cancelled into a higher tier (or its chain follow-up). */
@@ -159,20 +185,39 @@ export class Battle {
       return;
     }
     this.frame++;
-    for (const f of this.fighters) this.controllers.get(f.uid)?.think(this, f);
-    for (const f of this.fighters) {
-      if (f.buffer && this.frame - f.buffer.t > BUFFER_FRAMES) f.buffer = null;
+    // Fighters in their own hitstop sit this frame out (their buffered presses wait with them).
+    const active = this.fighters.filter((f) => {
+      if (f.stop > 0) {
+        f.stop--;
+        return false;
+      }
+      f.clock++;
+      return true;
+    });
+    for (const f of active) this.controllers.get(f.uid)?.think(this, f);
+    for (const f of active) {
+      if (f.buffer && f.clock - f.buffer.t > BUFFER_FRAMES) f.buffer = null;
       if (f.buffer && tryAct(this, f, f.buffer)) f.buffer = null;
     }
-    for (const f of this.fighters) stepFighter(this, f);
+    for (const f of active) stepFighter(this, f);
+    const hits: PendingHit[] = [];
+    for (const f of active) findHits(this, f, hits);
+    applyHits(this, hits);
     this.updateProjectiles();
     this.separate();
     this.updateEffects();
-    this.pushMeter();
+    if (this.controlled.stop === 0) this.pushMeter();
 
     if (this.isTraining)
-      for (const f of this.fighters)
+      for (const f of active)
         if (f.team === 'party' && f.st !== 'move') f.tp = Math.min(f.char.stats.tp, f.tp + TRAINING_TP_REGEN);
+    // Defeated enemies fade out, then leave.
+    this.fighters = this.fighters.filter((f) => !(f.team === 'enemy' && f.st === 'ko' && f.t <= 0));
+    if (!this.isTraining && !this.outcome && !this.fighters.some((f) => f.team === 'enemy')) {
+      this.outcome = 'win';
+      this.endCombo();
+      this.sfx.play('arcane');
+    }
     if (this.zoom > 0) this.zoom--;
     if (this.message && --this.message.f <= 0) this.message = null;
     if (this.comboShow > 0) this.comboShow--;
@@ -186,16 +231,16 @@ export class Battle {
       q.life--;
       if (!q.hit) {
         for (const d of this.fighters) {
-          if (d.team === q.team || d.st === 'down' || d.inv > 0) continue;
+          if (d.team === q.team || !alive(d) || d.st === 'down' || d.inv > 0) continue;
           if (!overlaps(projectileBox(q.x, q.y), hurtbox(d, d.char.body))) continue;
           q.hit = true;
           q.life = 0;
           const owner = this.byUid(q.owner);
-          if (owner) strike(this, owner, d, q.move, Math.sign(q.vx), null, q.x, q.y, q.mid === owner.mid);
+          if (owner) strike(this, owner, d, q.move, Math.sign(q.vx), null, q.x, q.y, q.mid === owner.mid, false);
           break;
         }
       }
-      if (q.life <= 0 || q.x < STAGE_L - 40 || q.x > STAGE_R + 40) this.projectiles.splice(i, 1);
+      if (q.life <= 0 || q.x < this.stage.l - 40 || q.x > this.stage.r + 40) this.projectiles.splice(i, 1);
     }
   }
 
@@ -207,13 +252,13 @@ export class Battle {
   private separate(): void {
     const clamp = (f: Fighter) => {
       const m = STAGE_MARGIN[f.team];
-      f.x = Math.max(STAGE_L + m, Math.min(STAGE_R - m, f.x));
+      f.x = Math.max(this.stage.l + m, Math.min(this.stage.r - m, f.x));
     };
     for (const e of this.fighters) if (e.team === 'enemy') clamp(e);
     for (const p of this.fighters) {
       if (p.team !== 'party') continue;
       for (const e of this.fighters) {
-        if (e.team !== 'enemy' || p.air || e.air || e.st === 'down') continue;
+        if (e.team !== 'enemy' || p.air || e.air || e.st === 'down' || !alive(e)) continue;
         const dx = e.x - p.x;
         const s = dx >= 0 ? 1 : -1;
         const o = BODY_GAP - Math.abs(dx);

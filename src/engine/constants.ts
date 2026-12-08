@@ -34,6 +34,16 @@ export const BACKSTEP = { frames: 20, invuln: 12, speed: 7.5, friction: 0.9 };
 /** Frames a juggled target lies down after landing. */
 export const KNOCKDOWN_FRAMES = 42;
 
+/** Frames a defeated fighter lies there fading before it's removed. */
+export const KO_FADE = 40;
+/** TP every party member gets back when an enemy is defeated (battle mode). */
+export const TP_ON_KILL = 5;
+/** Enemies chase whoever hurt them most within this many frames, switching only for a clear lead. */
+export const AGGRO_WINDOW = 180;
+export const AGGRO_SWITCH = 1.25;
+/** The training room's stage edges. */
+export const TRAINING_STAGE = { l: STAGE_L, r: STAGE_R };
+
 /** Training room regen, per frame, for party members. */
 export const TRAINING_TP_REGEN = 0.12;
 export const TRAINING_HP_REGEN = 1;

@@ -1,17 +1,21 @@
 import { phaseOf, type Move } from '../data/moves';
 import {
   AIR_STEER, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
-  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, TRAINING_HP_REGEN,
+  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, TRAINING_HP_REGEN,
 } from '../engine/constants';
 import { hitbox, hurtbox, overlaps } from '../engine/geometry';
 import type { Battle } from './battle';
 import type { Fighter } from './fighter';
 import { strike } from './hits';
 
-/** Leaves hitstun, blockstun or knockdown: straight into guard if guard is held. */
+/** Leaves hitstun, blockstun or knockdown: straight into guard if guard is held, or KO if defeated. */
 function recover(b: Battle, f: Fighter): void {
   const wasHit = f.st === 'hit';
-  f.st = !f.air && f.intent.guard ? 'guard' : 'free';
+  if (f.dying) {
+    f.st = 'ko';
+    f.t = KO_FADE;
+    f.vx = 0;
+  } else f.st = !f.air && f.intent.guard ? 'guard' : 'free';
   if (wasHit) b.leftHitstun(f);
 }
 
@@ -24,6 +28,10 @@ export function stepFighter(b: Battle, f: Fighter): void {
   if (f.flash > 0) f.flash--;
   if (f.sq > 0) f.sq--;
   if (b.isTraining && f.team === 'party') f.hp = Math.min(f.char.stats.hp, f.hp + TRAINING_HP_REGEN);
+  if (f.st === 'ko') {
+    f.t--;
+    return;
+  }
 
   // States the fighter acts in run before physics.
   if (f.st === 'back') {
@@ -126,14 +134,27 @@ function stepMove(b: Battle, f: Fighter, m: Move): void {
     if (f.air && f.mf === m.s + m.a) f.mf--;
     else if (!f.air && f.mf > m.s + 1) f.mf = m.s + m.a;
   }
-  if (ph === 'a') hitCheck(b, f, m);
   if (f.mf >= m.s + m.a + m.r) {
     f.st = 'free';
     f.mv = null;
   }
 }
 
-function hitCheck(b: Battle, f: Fighter, m: Move): void {
+/** A hit found this frame, applied once every fighter's hits are found (so both sides of a trade land). */
+export interface PendingHit {
+  att: Fighter;
+  def: Fighter;
+  m: Move;
+  dir: number;
+  fin: [number, number] | null;
+  hx: number;
+  hy: number;
+}
+
+/** Finds the hits f's active move lands this frame. */
+export function findHits(b: Battle, f: Fighter, out: PendingHit[]): void {
+  const m = f.mv;
+  if (f.st !== 'move' || !m || phaseOf(m, f.mf) !== 'a') return;
   const box = hitbox(f, m);
   if (!box) return;
   for (const d of b.opponents(f)) {
@@ -147,6 +168,11 @@ function hitCheck(b: Battle, f: Fighter, m: Move): void {
       continue;
     }
     const isFinal = !!m.fin && f.mf > m.s + m.a - (m.every ?? 0);
-    strike(b, f, d, m, f.face, isFinal ? m.fin! : null, d.x - f.face * 12, d.y - 58, true);
+    out.push({ att: f, def: d, m, dir: f.face, fin: isFinal ? m.fin! : null, hx: d.x - f.face * 12, hy: d.y - 58 });
   }
+}
+
+/** Applies the hits found this frame, in order. */
+export function applyHits(b: Battle, hits: PendingHit[]): void {
+  for (const h of hits) if (!h.def.dying) strike(b, h.att, h.def, h.m, h.dir, h.fin, h.hx, h.hy, true);
 }

@@ -91,6 +91,19 @@ export function nextOf(m: Move, dir: Dir): string | undefined {
   return typeof m.next === 'string' ? m.next : m.next[dir] ?? m.next.n;
 }
 
+/**
+ * Roughly how far in front of the attacker's centre a move can hit a body's
+ * centre: hitbox reach, plus the distance a lunge or dash covers, plus half a
+ * body. Used by AI (and later semi-auto) to judge range.
+ */
+export function reachOf(m: Move): number {
+  if (m.proj) return 600;
+  const box = m.box ? m.box[0] + m.box[2] : 0;
+  const lunge = m.lunge ? m.lunge * 1.6 * 4 : 0;
+  const dash = m.self && m.hold ? m.self[0] * m.a : m.self ? m.self[0] * 4 : 0;
+  return box + lunge + dash + 20;
+}
+
 export type Phase = 's' | 'a' | 'r';
 export const phaseOf = (m: Move, f: number): Phase => (f <= m.s ? 's' : f <= m.s + m.a ? 'a' : 'r');
 export const totalFrames = (m: Move): number => m.s + m.a + m.r;

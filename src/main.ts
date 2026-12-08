@@ -1,12 +1,17 @@
 import './style.css';
 import { Battle, type BattleSetup } from './battle/battle';
+import type { Fighter } from './battle/fighter';
 import { DummyController } from './control/ai/dummy';
+import { EnemyAI } from './control/ai/enemy';
+import type { Controller } from './control/intent';
+import type { EnemyDef } from './data/defs';
+import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
 import { loadBindings, loadMoves } from './data/storage';
 import { Sfx } from './engine/audio';
-import { STEP_MS } from './engine/constants';
+import { STEP_MS, TRAINING_STAGE } from './engine/constants';
 import { Input } from './engine/input';
 import type { LabOptions, TrainingSettings } from './engine/types';
 import { Renderer } from './render/renderer';
@@ -19,15 +24,35 @@ const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
 const human = new HumanController(input);
 
-// Training room: the first configured party member that exists, against the dummy.
+// Training room (default) or a battle (#battle). The party is the first configured member that exists, for now.
+const mode: 'training' | 'battle' = location.hash === '#battle' ? 'battle' : 'training';
 const lead = partyConfig().find((s) => CHARACTERS[s.char])!;
-const setup: BattleSetup = {
-  party: [{ char: CHARACTERS[lead.char], name: lead.name, x: 330 }],
-  enemies: [{ char: ENEMIES.dummy, x: 600 }],
-  training: true,
-};
+const encounter = ENCOUNTERS[0];
+const setup: BattleSetup =
+  mode === 'training'
+    ? {
+        party: [{ char: CHARACTERS[lead.char], name: lead.name, x: 330 }],
+        enemies: [{ char: ENEMIES.dummy, x: 600 }],
+        training: true,
+        stage: TRAINING_STAGE,
+      }
+    : {
+        party: [{ char: CHARACTERS[lead.char], name: lead.name, x: encounter.partyX }],
+        enemies: encounter.enemies.map((e) => ({ char: ENEMIES[e.char], x: e.x })),
+        training: false,
+        stage: encounter.stage,
+      };
 const dummyAi = new DummyController(training);
-const game = new Battle(loadMoves(), opt, training, sfx, setup, (f, b) => (f === b.controlled ? human : dummyAi));
+const controllerFor = (f: Fighter, b: Battle): Controller => {
+  if (f === b.controlled) return human;
+  const be = (f.char as EnemyDef).behaviour;
+  return be ? new EnemyAI(be, f.uid) : dummyAi;
+};
+const game = new Battle(loadMoves(), opt, training, sfx, setup, controllerFor);
+document.body.dataset.mode = mode;
+for (const el of document.querySelectorAll<HTMLAnchorElement>('[data-mode]'))
+  el.setAttribute('aria-current', String(el.dataset.mode === mode));
+window.addEventListener('hashchange', () => location.reload());
 const renderer = new Renderer(canvas);
 
 let paused = false;

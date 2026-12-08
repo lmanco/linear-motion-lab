@@ -8,7 +8,7 @@ import type { DummyMode, LabOptions } from '../engine/types';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const PHASE_NAMES = { s: 'Startup', a: 'Active', r: 'Recovery' } as const;
-const STATE_NAMES = { free: 'Neutral', guard: 'Guard', blk: 'Blockstun', back: 'Backstep', hit: 'Hitstun', down: 'Knocked down', move: '' } as const;
+const STATE_NAMES = { free: 'Neutral', guard: 'Guard', blk: 'Blockstun', back: 'Backstep', hit: 'Hitstun', down: 'Knocked down', ko: 'Defeated', move: '' } as const;
 
 export interface PanelHooks {
   togglePause(): void;
@@ -40,6 +40,8 @@ export class Panel {
     bind('oChain', 'freeChain');
     bind('oMute', 'mute');
     const mode = $<HTMLSelectElement>('oMode');
+    // The dummy only exists in the training room.
+    mode.disabled = !g.isTraining;
     mode.addEventListener('change', () => {
       g.training.dummyMode = mode.value as DummyMode;
       this.refocus();

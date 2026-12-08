@@ -16,7 +16,9 @@ A greybox Tales-style (Linear Motion Battle System) action battle engine in Type
 - `Battle` (`battle/battle.ts`) owns all battle state: `fighters[]` (party and enemies share the `Fighter` model in `battle/fighter.ts`) and `controlled`, the party member the player drives.
 - Fighters never read input. A controller (`control/`: `HumanController`, AI controllers) writes `fighter.intent` each frame and queues presses into the fighter's own input buffer with `Battle.queue`. AI goes through the same buffer, cancel rules and TP costs as the player.
 - Per-frame logic: `battle/actions.ts` (buffered actions, slot lookup, cancels), `battle/motion.ts` (states, physics, move frames, hit checks), `battle/hits.ts` (`strike`: guard, counter, damage, knockback).
-- Hitstop (`battle.stop`) freezes the simulation but not input buffering. Buffers are stamped with `battle.frame`, which doesn't advance during hitstop.
+- Hitstop is per fighter (`fighter.stop`): a hit freezes its attacker and defender only (the defender alone for projectiles); arcane artes use the battle-wide `battle.stop`. A frozen fighter skips think, actions and physics but still buffers input; buffers are stamped with its own `fighter.clock`, which doesn't advance during its hitstop.
+- Hits are found for every fighter first, then applied in one pass, so trades land both ways.
+- Two modes, picked by the URL hash: training (default; the dummy, regen) and `#battle` (an encounter from `src/data/encounters.ts`, enemies with `behaviour` driven by `control/ai/enemy.ts`). Enemies at 0 HP go to `ko`, fade and are removed; targets move on.
 - Cancel rules: chain to `move.next` with attack, or to a higher tier with arte/arcane, during the active frames or early recovery, only after a hit unless "cancel on whiff" is on.
 - Damage is `move.dmg × attacker ATK / defender DEF`; 100 is the baseline stat, so the lab's raw numbers land unchanged at baseline.
 - Tunables belong in `src/engine/constants.ts` or the data files, not inline.
