@@ -9,7 +9,7 @@ import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadMoves } from './data/storage';
+import { loadBindings, loadMoves, loadMute } from './data/storage';
 import { Sfx } from './engine/audio';
 import { STEP_MS, TRAINING_STAGE } from './engine/constants';
 import { Input } from './engine/input';
@@ -18,7 +18,7 @@ import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
-const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: false };
+const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute() };
 const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
@@ -79,6 +79,7 @@ function handlePresses(): void {
       case 'step': if (paused) stepOnce = true; break;
       case 'reset': game.reset(); break;
       case 'boxes': opt.box = !opt.box; panel.syncHitboxToggle(); break;
+      case 'mute': panel.setMute(!opt.mute); break;
       default: human.press(game, game.controlled, b);
     }
   }

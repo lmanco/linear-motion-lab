@@ -45,3 +45,4 @@ pre,.scroll{overflow-x:auto}
 .shd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 a{color:var(--cn)}
 .modes{display:flex;gap:6px}.modes a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600}.modes a:hover{border-color:var(--mute)}.modes a[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.modes .mute{margin-left:10px;font-weight:600}.modes .mute[aria-pressed=true]{color:var(--mute)}

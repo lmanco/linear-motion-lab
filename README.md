@@ -34,6 +34,7 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Jump (add a side for forward or back) | L + W | □ + up |
 | Cycle target | Space | R1 |
 | Pause / step / reset | P / O / R | Options pauses |
+| Mute (also the Sound button above the arena) | M | |
 | Hitboxes | H | |
 
 The **Gamepad** card shows whether a pad is detected (browsers only report one after you press a button) and which buttons and stick values it reads.

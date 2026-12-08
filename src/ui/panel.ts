@@ -1,7 +1,7 @@
 import type { Battle } from '../battle/battle';
 import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
 import { ALL_DEFAULT_MOVES } from '../data/roster';
-import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves } from '../data/storage';
+import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
 import type { DummyMode, LabOptions } from '../engine/types';
 
@@ -38,7 +38,17 @@ export class Panel {
     bind('oSlow', 'slow');
     bind('oWhiff', 'whiff');
     bind('oChain', 'freeChain');
-    bind('oMute', 'mute');
+    const mute = $<HTMLInputElement>('oMute');
+    mute.checked = opt.mute;
+    mute.addEventListener('change', () => {
+      this.setMute(mute.checked);
+      this.refocus();
+    });
+    $('bMute').addEventListener('click', () => {
+      this.setMute(!opt.mute);
+      this.refocus();
+    });
+    this.setMute(opt.mute);
     const mode = $<HTMLSelectElement>('oMode');
     // The dummy only exists in the training room.
     mode.disabled = !g.isTraining;
@@ -137,6 +147,16 @@ export class Panel {
         this.renderBinds();
       },
     };
+  }
+
+  /** Mutes or unmutes sound, keeping the button and checkbox in step, and remembers it. */
+  setMute(m: boolean): void {
+    this.g.opt.mute = m;
+    $<HTMLInputElement>('oMute').checked = m;
+    const btn = $('bMute');
+    btn.setAttribute('aria-pressed', String(m));
+    btn.textContent = m ? 'Sound off' : 'Sound on';
+    saveMute(m);
   }
 
   syncHitboxToggle(): void {

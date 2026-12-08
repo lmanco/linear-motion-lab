@@ -94,3 +94,21 @@ export function clearBindings(): void {
     /* ignore */
   }
 }
+
+const MUTE_KEY = 'lml-mute';
+
+export function loadMute(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMute(m: boolean): void {
+  try {
+    localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}

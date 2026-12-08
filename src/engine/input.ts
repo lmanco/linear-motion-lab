@@ -4,7 +4,7 @@ import type { Aim } from './types';
 export type Btn =
   | 'left' | 'right' | 'up' | 'down'
   | 'atk' | 'arte' | 'arc' | 'guard' | 'target'
-  | 'pause' | 'step' | 'reset' | 'boxes';
+  | 'pause' | 'step' | 'reset' | 'boxes' | 'mute';
 
 export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
   { id: 'left', label: 'Left' },
@@ -20,6 +20,7 @@ export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
   { id: 'step', label: 'Frame step', lab: true },
   { id: 'reset', label: 'Reset', lab: true },
   { id: 'boxes', label: 'Hitboxes', lab: true },
+  { id: 'mute', label: 'Mute', lab: true },
 ];
 
 /** Keyboard slots per action. */
@@ -55,12 +56,12 @@ export const defaultBindings = (): Bindings => ({
   keys: {
     left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'],
     atk: ['KeyJ', ''], arte: ['KeyK', ''], arc: ['KeyU', ''], guard: ['KeyL', ''], target: ['Space', ''],
-    pause: ['KeyP', ''], step: ['KeyO', ''], reset: ['KeyR', ''], boxes: ['KeyH', ''],
+    pause: ['KeyP', ''], step: ['KeyO', ''], reset: ['KeyR', ''], boxes: ['KeyH', ''], mute: ['KeyM', ''],
   },
   pad: {
     left: 14, right: 15, up: 12, down: 13,
     atk: 0, arte: 1, arc: 3, guard: 2, target: 5,
-    pause: 9, step: -1, reset: -1, boxes: -1,
+    pause: 9, step: -1, reset: -1, boxes: -1, mute: -1,
   },
 });
 
