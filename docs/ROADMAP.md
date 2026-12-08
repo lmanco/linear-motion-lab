@@ -1,0 +1,796 @@
+# Roadmap: from lab to MVP party battle
+
+Status: **draft 2**, revised after the first review (stats, AoE heals, names
+config, TP, cancel rules, gamepad). No game code has changed yet.
+
+Terms used below, as in the series: a **base attack** is the plain attack
+chain, a **base arte** is a normal arte, and an **arcane arte** is the top tier.
+
+The goal of the MVP is a fully playable four-character party battle against
+several enemies, greybox art kept. The lab stays: every lab tool keeps working
+and the training room becomes one mode beside the real battle.
+
+This document has four parts:
+
+1. [What in the current code won't scale](#1-what-wont-scale-and-should-change-first)
+2. [Target architecture](#2-target-architecture): data model, code layout, frame loop
+3. [Design decisions](#3-design-decisions) for each MVP feature
+4. [Milestones](#4-milestones): small steps, each ending runnable, typechecked and committed
+
+---
+
+## 1. What won't scale, and should change first
+
+The current code is tidy for one player and one dummy. These spots assume
+exactly that pair, and they block almost every MVP feature:
+
+| Where | Today | Problem | Change |
+| --- | --- | --- | --- |
+| `Game.p`, `Game.d` | Two fields, two different types (`Player`, `Dummy`) | Can't have 4 + N fighters; the dummy can't use moves | One `Fighter` type, `battle.fighters: Fighter[]`, a `team` field |
+| `updatePlayer`, `Game.startMove`, `Game.tryAct` | Read `g.input` directly | AI and party members can't drive a fighter | Fighters read an **Intent** each frame; a controller (human or AI) writes it |
+| `Game.buffered` | One global input buffer | Every fighter needs its own | Buffer lives on the fighter |
+| `Game.pick()` | Hard-coded move ids per direction | A second character needs a second `pick` | Per-character **slot table** in data |
+| `MoveId` union, `MoveTable = Record<MoveId, Move>` | Closed list of ten ids | A new character means editing a type | `MoveId` becomes a string, namespaced `char.move` |
+| `Game.strike()` | Always hits `this.d`; sets `this.p.conf` | One victim, one attacker | `strike(attacker, defender, move, ...)` |
+| `Player.last` | One "last hit frame" per move | A sweep can only hit one of three enemies | Per-target hit log on the move instance |
+| `Game.combo` + juggle gravity | Global combo drives juggle gravity | Two juggled enemies share a gravity ramp | Juggle count per defender; party combo counter separate |
+| `Game.stop` | Global hitstop freezes everything | With four fighters landing hits, the whole screen stutters constantly and your character freezes on hits it didn't make | Per-fighter hitstop (attacker + defender); see [3.1](#31-hitstop-goes-per-fighter) |
+| `separate()` | Pushes exactly two bodies apart | N bodies | Sort by x, push apart only opposing teams |
+| `DUMMY` constants, `dummySwingBox`, `swingHits` | Enemy attack is special-cased code | Enemies need real move lists | Dummy swing becomes a move in data (s 26, a 5, r 29: the same numbers) |
+| `updateProjectiles` | Only checks the dummy, confirms only the player's move | Enemy and ally projectiles | Projectiles carry owner + team |
+| `HP_MAX`, `TP_MAX`, `TP_REGEN`, `WALK_SPEED`, `JUMP_VY` | Global constants | Characters differ | Per-character stats; constants keep only world physics |
+| `updatePlayer` | `hp + 1` every frame | Fine for a lab, wrong for a battle | HP regen only in training mode |
+| `Renderer.drawPlayer/drawDummy`, `swordAngle` checks `m.id === 'storm'` | Look tied to two entities and one move id | Four weapons, enemy shapes | Per-fighter `look` data; move render hints (`spin`) in data |
+| `Options` | Lab toggles and dummy mode mixed | Battle settings are different | Split `LabOptions` and battle settings |
+| `Math.random()` in the sim (sparks, number jitter) | Non-deterministic | AI and replays get hard to debug | Seeded RNG owned by the battle; render may still use `Math.random` |
+| `Panel` move table | Lists `DEFAULT_MOVES` of one character | Many characters and enemies | Character picker above the table |
+
+The first milestone fixes the top half of this table without changing how the
+game feels.
+
+---
+
+## 2. Target architecture
+
+### 2.1 Everything a fighter is, is data
+
+A character is one file that exports a `CharacterDef`. Adding a fifth character
+means adding one file and listing it in `data/roster.ts`; no engine code changes.
+
+```ts
+// data/characters/sword.ts (sketch, field names are final-ish)
+export const SWORD: CharacterDef = {
+  id: 'sword',                         // stable id; moves are 'sword.base1' etc.
+  name: 'Aldren',                      // default display name; the party config overrides it (2.2)
+  role: 'sword',                       // used by AI defaults and the HUD icon
+  stats: {                             // battle stats, 100 = baseline (2.5)
+    hp: 1000, tp: 100,
+    atk: 100, def: 100,                // physical: base attacks and physical artes
+    matk: 60, mdef: 80,                // spells and elemental artes
+    agl: 100,                          // movement speed and evasion (backstep)
+    luck: 100,                         // crits and other chance rolls
+  },
+  motion: {                            // feel, not stats: tuned like frame data
+    walk: 3.4, jumpVy: -13, jumpVx: 3, // committed jump arc (3.3)
+    weight: 1,                         // scales knockback received
+  },
+  tpOnHit: 1,                          // TP gained per base attack hit (3.9)
+  body: { w: 42, h: 94 },              // hurtbox
+  look: { light: '#8fcaff', dark: '#2f6fc0', weapon: 'sword', reach: 54 },
+  moves: [ /* MoveDef[] with local ids: 'base1', 'fang', ... */ ],
+  // Which move each input uses. Artes listed here are the defaults;
+  // the battle menu can reassign any learned arte to any slot.
+  slots: {
+    ground: { base: 'base1', arte: { n: 'fang', up: 'gale', down: 'rush', side: 'sever' }, arcane: 'storm' },
+    air:    { base: 'air1',  arte: { n: 'fang', up: null,   down: 'talon', side: null }, arcane: 'storm' },
+  },
+  ai: { range: 'close', preferred: 90 }, // hints for party AI (3.7)
+};
+```
+
+The id is the role (`sword`, `brawler`, `caster`, `bow`), not a name, so
+names stay pure display text and can be changed anywhere without touching
+move ids or saved data.
+
+Enemies use the same shape (`EnemyDef = CharacterDef + behaviour`), so enemy
+attacks are frame data in the move table too, editable in the lab:
+
+```ts
+export const THORNBACK: EnemyDef = {
+  id: 'thornback', name: 'Thornback', /* stats, body, look, moves, slots */
+  behaviour: {
+    sight: 400, reaction: 14,          // frames before it reacts to a threat
+    weights: { approach: 3, attack: 4, guard: 2, keepAway: 0 },
+    guardChance: 0.35, keepDistance: null,
+  },
+};
+```
+
+Encounters are data as well:
+
+```ts
+export const ENCOUNTERS: EncounterDef[] = [
+  { id: 'glade', name: 'Mossy Glade', stage: 1440, par: 90,
+    enemies: [{ def: 'thornback', x: 900 }, { def: 'skitter', x: 1050 }, { def: 'skitter', x: 1200 }] },
+];
+```
+
+**Moves.** `Move` keeps every current field (`s a r dmg stun kx ky tp box next
+lunge hang proj self hold every land fin crush sw`) and gains a few:
+
+| Field | Purpose |
+| --- | --- |
+| `id: string` | Namespaced at load: `sword.base1` |
+| `elem?: 'phys' \| 'magic'` | Which attack and defence stats apply (2.5); default `phys` |
+| `reach?: number` | How far it hits, for AI and semi-auto. Derived from `box`/`proj` when absent |
+| `proj` (extended) | Still accepts a speed number; also `{ speed, vy, pierce, range, count, gap }` for arrows: angled shots, piercing, volleys |
+| `cast?: { frames, radius }` | Spell cast phase between startup and effect (3.5) |
+| `effect?: EffectDef` | What a spell spawns: an action (damage, heal, buff) on a shape (single, area, projectile); see 3.5 |
+| `spin?: boolean` | Render hint, replaces the `id === 'storm'` check |
+| `item?: true` | Marks the generic "use item" animation move |
+
+Lab move-table edits are stored by namespaced id. Old saves (`base1`) migrate to
+`sword.base1` on load.
+
+### 2.2 Party config and local names
+
+Which characters are in the party, and what they're called, comes from one
+committed config file with an optional local override:
+
+```ts
+// src/data/party.config.ts (committed defaults)
+export const PARTY: PartySlot[] = [
+  { char: 'sword',   name: 'Aldren' },
+  { char: 'brawler', name: 'Pell' },
+  { char: 'caster',  name: 'Ysolde' },
+  { char: 'bow',     name: 'Wren' },
+];
+```
+
+```sh
+# .env.local (gitignored, read by Vite at dev and build time)
+VITE_PARTY_NAMES=Aldren,Pell,Ysolde,Wren
+```
+
+- `VITE_PARTY_NAMES` renames the slots in order; a blank entry keeps the default.
+  Here: Aldren (sword), Pell (brawler), Ysolde (caster), Wren (bow).
+- Inside the game everything goes by fighter `uid` and character id, never by
+  name, so duplicate or changed names can't break anything.
+- `.env.local` is in `.gitignore` (`*.local`), so the deployed site, built in CI,
+  shows the defaults. A local `npm run build` bakes your names into `dist/`,
+  which only matters if you upload `dist/` by hand.
+- A later `VITE_PARTY` could also pick which characters fill the slots; the
+  config shape already allows it.
+
+**Items** are data in `data/items.ts`: `{ id, name, kind: 'hp' | 'tp' | 'revive', amount, count }`.
+
+### 2.3 The Fighter model
+
+One runtime type for party members, enemies and the training dummy:
+
+```ts
+interface Fighter extends Body {
+  uid: number; def: CharacterDef | EnemyDef; team: 'party' | 'enemy';
+  stats: Stats; hp: number; tp: number;
+  st: 'free' | 'guard' | 'move' | 'back' | 'hit' | 'down' | 'ko' | 'item';
+  mv: Move | null; mf: number; conf: boolean; mid: number;
+  hitLog: Map<number, number>;    // defender uid -> frame of last hit (replaces `last`)
+  juggle: number;                 // hits taken in the current juggle (drives juggle gravity)
+  stop: number;                   // own hitstop frames
+  clock: number;                  // frames this fighter has simulated (buffer stamps use it)
+  buffer: Action | null;
+  intent: Intent;                 // written by its controller each frame
+  control: 'manual' | 'semi' | 'auto';
+  target: number | null;          // uid
+  slots: SlotTable;               // copied from def, overridable by the menu
+  buffs: Buff[];
+  inv: number; t: number; flash: number; sq: number;
+}
+```
+
+### 2.4 Controllers and intents
+
+A controller turns *something* into the same `Intent` a keyboard would produce.
+Fighters never see where it came from.
+
+```ts
+interface Intent {
+  h: -1 | 0 | 1;  v: -1 | 0 | 1;  // held direction
+  guard: boolean;                  // held
+  press: ActionKind[];             // new this frame: 'atk' | 'arte' | 'arc' | 'jump' | 'back'
+}
+```
+
+- `HumanController` reads `Input` (manual), plus the approach logic for semi-auto.
+- `PartyAI` and `EnemyAI` read the battle state and write intents.
+- `DummyController` is today's stand / guard / swing modes.
+
+Because AI presses virtual buttons, it obeys the same buffer, cancel windows and
+TP costs as you. There is no AI-only path into a move.
+
+### 2.5 Stats and damage
+
+The first draft had only `atk`, `def` and `mag`, mixed in with movement values.
+Draft 2 separates **battle stats** (what levels and gear would change later) from
+**motion** values (feel, tuned like frame data):
+
+| Stat | Used for |
+| --- | --- |
+| HP, TP | Pools |
+| ATK / DEF | Physical damage dealt and taken: base attacks and physical artes |
+| M.ATK / M.DEF | Spell and elemental damage, and heal strength (M.ATK) |
+| AGL | Mobility and evasion: walk speed (`motion.walk × agl / 100`), backstep distance, backstep invulnerable frames (±1 per 25 AGL from 100, clamped) and knockdown wake-up time |
+| LUCK | Chance rolls: critical hits (`luck / 2000` per hit, 5 % at 100, ×1.5 damage, no extra hitstun) now; item drops, steals and status-effect chances once those exist |
+
+`damage = round(move.dmg × atk / def)` with the stat pair picked by the move's
+`elem`, then buffs and crits. 100 is the baseline for every stat: Aldren and the
+dummy both sit at 100 ATK / DEF, so every current number lands unchanged in
+training. Crits use the seeded RNG and are off in training by default, so lab
+numbers stay exact. The lab table keeps showing raw `dmg`.
+
+Evasion stays deterministic: AGL buys a faster, safer backstep rather than a
+random chance to dodge, and there's no accuracy stat. Random misses fight
+against a frame-data game, where whiffs should come from spacing. Cast time and
+item use time are frame data on the move, not stats.
+
+All chance rolls go through one `luckRoll(base, luck)` helper on the seeded RNG,
+so drops and steals can use it later without new plumbing.
+
+### 2.6 Code layout
+
+```
+src/
+  main.ts                 boot: pick mode, build the battle, run the loop
+  engine/                 generic, no game rules
+    constants.ts          world physics and global tunables only
+    geometry.ts  rng.ts  input.ts  audio.ts
+  data/                   all content; no logic beyond lookups
+    moves.ts              Move type + helpers (phaseOf, reachOf, ...)
+    characters/*.ts       one file per party member
+    enemies/*.ts          one file per enemy type (+ dummy)
+    roster.ts             registry: id -> def, default party
+    items.ts  encounters.ts  storage.ts
+  battle/                 the simulation; no DOM, no canvas
+    battle.ts             Battle: fighters, effects, clock, update order, mode
+    fighter.ts            createFighter(def), stat helpers
+    actions.ts            buffer, slot lookup, cancel rules (from Game.tryAct/pick)
+    motion.ts             per-fighter state step + physics (from updatePlayer/Dummy)
+    hits.ts               hit pass, strike(), guard, counter, damage, KO
+    effects.ts            projectiles, spell effects, buffs
+    targeting.ts          target cycle, auto-retarget, aggro
+    combo.ts              party combo counter and results stats
+    flow.ts               intro, fight, victory, defeat, results
+    items.ts              item use
+  control/
+    intent.ts  human.ts
+    ai/common.ts          range queries, move picking, threat detection
+    ai/party.ts  ai/enemy.ts  ai/dummy.ts
+  render/                 reads state only
+    renderer.ts  camera.ts  fighters.ts (looks per weapon)  effects.ts  hud.ts
+  ui/                     DOM around and over the canvas
+    lab.ts                today's Panel: readout, lab settings, move table
+    menu.ts               pause battle menu (DOM overlay on the arena)
+    results.ts            results screen
+```
+
+`battle/` imports nothing from `render/`, `ui/` or the DOM. That keeps the
+render/sim split CLAUDE.md asks for and allows a headless sim run later (see
+[open questions](#5-open-questions)).
+
+### 2.7 One frame
+
+```
+for each fighter:  controller writes intent          (AI reads last frame's state)
+for each fighter not in hitstop:
+    clock++; buffer intent presses; tryAct(buffer)
+    step state (move frames, hitstun, cast, ...); physics; landing
+hit pass:          every active hitbox vs every opposing hurtbox, all at once
+effects:           projectiles, spell zones, heals, buffs
+separate():        opposing bodies only; allies pass through each other
+flow:              deaths, auto-retarget, win / lose
+cosmetics:         particles, numbers, shake, frame meter (controlled fighter)
+```
+
+Resolving hits in one pass after everyone has moved makes trades fair:
+today the player's hit check runs before the dummy moves, so order decides
+who wins a same-frame exchange.
+
+---
+
+## 3. Design decisions
+
+### 3.1 Hitstop goes per fighter
+
+Today hitstop freezes the whole battle, which is right for one-on-one. With
+four party members hitting things, a global freeze would fire several times a
+second and freeze your character on hits it didn't make.
+
+- Attacker and defender each get `stop` frames; others keep moving.
+- A projectile or spell effect freezes only its defender.
+- Arcane artes still use a short global freeze + camera zoom (the "moment").
+- The input buffer is stamped with the fighter's own `clock`, which doesn't
+  advance during its hitstop. So the rule in CLAUDE.md ("the buffer doesn't
+  expire during hitstop") still holds, per fighter.
+- Screen shake only for hits the controlled character makes or takes, plus arcanes.
+
+### 3.2 Targeting and the line
+
+- Every fighter has a `target`. "Toward the target" replaces "toward the dummy"
+  everywhere: facing while idle, guard direction, side-arte direction, backstep.
+- The controlled character's target gets a marker (a downward chevron above
+  its head) and its HP bar at the top of the HUD.
+- Target cycle button steps through living enemies ordered by x.
+- When a target dies or is KO'd, everyone targeting it retargets to the nearest
+  living opponent on the same frame.
+- Enemies target by aggro: whoever dealt them the most damage in the last
+  ~3 seconds, else the nearest; a switch needs a margin so they don't flicker.
+
+### 3.3 Jump is guard + up, no air control
+
+- Jump is queued when up is tapped while guard is held (or guard pressed while
+  up is held, within the buffer). The Space jump goes away.
+- Jump direction is fixed at takeoff from the held horizontal direction:
+  up-left, straight up, or up-right (guard + up plus a side), at the character's
+  `jumpVx`. Air drift code is
+  removed; `AIR_DRIFT` goes.
+- Air moves keep their own `self` velocity and `hang` exactly as now, so
+  Falling Talon and air chains feel the same.
+- Up + arte stays the up arte (no guard held), so there is no conflict.
+- `AIR_STEER` (default 0) allows a little drift if committed arcs feel too stiff
+  in play; it's a tunable, not a mode.
+
+### 3.4 Four arte directions
+
+- Arte input reads the held direction at the press: up, down, side (left or
+  right held), or neutral. Up and down win over side when diagonals are held.
+- "Side" is one slot fired by either horizontal direction. In manual mode the
+  fighter turns to the held direction, as moves do today, so holding away fires
+  it away from the target. In semi-auto and auto it always faces the target.
+- Each character has a slot table for ground and air (2.1). An empty air slot
+  falls back to the air neutral arte.
+- Each character learns more artes than it has slots (5 to 6 for 4 slots), so
+  assignment in the menu is a real choice.
+
+### 3.5 Spells: cast time, interrupt, effect
+
+A spell is a base arte (tier 1) with `cast` and `effect`:
+
+```
+startup (s) → cast (cast.frames, cast circle + bar) → release frame → recovery (r)
+```
+
+- Cast circle on the ground under the caster; cast bar above its head.
+- Taking a hit (not a guarded one) during cast interrupts: the move ends, TP
+  spent is lost, a "Broken" note shows. Guarding is not possible while casting.
+- On release, the spell spawns an **effect** in `battle/effects.ts`. An effect
+  is an **action** applied over a **shape**, so the two combine freely:
+
+  | Shape | Who it reaches |
+  | --- | --- |
+  | `single` | One fighter: the caster's target, or the chosen ally for heals and buffs |
+  | `area` | Everyone on the affected side inside a radius, centred on the caster, the target, or an ally; can pulse every N frames |
+  | `proj` | A projectile like Fang Wave; affects the first fighter it touches |
+
+  | Action | Affects | Effect |
+  | --- | --- | --- |
+  | `damage` | Opponents | A hit with the move's frame data: stun, knockback, `every` |
+  | `heal` | Allies (and KO'd allies only if `revive`) | Restores HP scaled by M.ATK |
+  | `buff` | Allies | Timed stat change (for example DEF +25 % for 10 s) |
+
+  So an AoE heal is `{ action: 'heal', shape: 'area', at: 'ally', radius: 200 }`:
+  centred on a party target and catching allies near them,
+  a single heal is `shape: 'single'`, and a healing zone that pulses three times
+  is an area heal with `every`. Area effects draw their circle on the ground
+  for their whole duration.
+- Single heals and buffs target the ally with the lowest HP ratio by default
+  (see 3.6).
+- Spells can be cancelled into from base attacks like any base arte, and follow
+  the same cancel rules (3.17).
+- The frame meter gets a new code for cast frames.
+- Enemies use the same system: the Hexmoth enemy casts, and you can interrupt it.
+
+### 3.6 Party, control modes, switching
+
+- Four party members on the field. You control one; the other three are AI.
+- Switch the controlled character with a button (next living member) or
+  directly from the battle menu. The one you leave goes to its control mode's
+  AI immediately; the camera follows the new one.
+- Control mode per character, set in the menu:
+  - **Manual**: full control, as now.
+  - **Semi-auto**: attack and arte presses face the target, and if the target is
+    beyond the slotted move's `reach`, the fighter runs toward it and fires the
+    move on arrival (giving up after ~1 s or when you move or guard). Movement,
+    guard, jump and backstep stay yours. Cancels and chains are unchanged.
+  - **Auto**: the party AI drives it even while you "control" it; useful
+    for watching or for one-handed play.
+- Healing target for a player-cast heal: the ally with the lowest HP ratio.
+  (A pick-target step can come after the MVP.)
+
+### 3.7 Party AI
+
+One AI shared by all party members, parameterised by the character's `ai`
+hints and the party **strategy**:
+
+| Strategy | Range | Offence | Defence | TP |
+| --- | --- | --- | --- | --- |
+| Aggressive | Close in to `preferred` | Chains into artes, cancels into arcanes | Guards rarely | Spends freely |
+| Defensive | Stays at the edge of its reach | Punishes recovery frames | Guards and backsteps when threatened | Keeps a reserve |
+| Support | Stays back | Ranged artes only | Retreats when targeted | Saves TP for heals and buffs |
+
+- Decisions run every ~10 frames with a per-character reaction delay, plus an
+  immediate threat check (an enemy move in startup whose reach covers it).
+- Heals trigger when an ally is under 50 % HP (support) or 30 % (others).
+- AI targets: the leader's target for aggressive, the enemy attacking it for
+  defensive, the enemy nearest the weakest ally for support.
+- Strategy is party-wide for the MVP, per-character later if wanted.
+
+### 3.8 Enemies
+
+Simple behaviour from weighted choices, re-evaluated every ~20 frames:
+**approach**, **attack** (a move whose reach covers the target),
+**guard** (chance when a threat is seen), **keep distance** (back off to a range).
+
+| Enemy | Role | Notes |
+| --- | --- | --- |
+| Dummy | Training | Today's stand / guard / swing modes, unchanged |
+| Thornback | Slow brute | High HP, heavy two-hit attack, guards often, launches |
+| Skitter | Fast striker | Low HP, quick jab, darts in and backs off |
+| Hexmoth | Caster | Keeps distance, casts a projectile and an AoE; interruptible |
+
+Hexmoth comes with the spell milestone. Party members can now be launched,
+juggled and knocked down by enemy moves: the hit model is shared.
+
+### 3.9 Resources, KO and revive
+
+- HP and TP per character from stats.
+- **TP doesn't recover over time in battle.** Constant passive regen makes TP
+  behave like a soft per-combo meter without the rules of one. In battle, TP
+  comes back from:
+  - landing base attacks (`tpOnHit` per hit, per character: the brawler gets
+    more, the caster less),
+  - items (Blue Syrup),
+  - a small refund when an enemy dies (tunable, 0 to turn it off).
+
+  So base attacks have a job besides starting combos, and artes cost something.
+- Training mode keeps today's regen so the lab never runs dry.
+- A CC-style rule (a per-combo budget that refills when you stop attacking)
+  could be a later battle-rules option. It would change the cancel rules too
+  (3.17), so it's out of the MVP.
+- HP regen only in training mode.
+- HP 0: `ko` state, lying down, not targetable, no AI, TP frozen.
+- Revive: the revive item, or a caster's revive spell if we add one after the MVP.
+  Revived at 25 % HP with a short invulnerability.
+- Lose when all four are KO'd. Win when all enemies are dead.
+
+### 3.10 Items
+
+| Item | Effect |
+| --- | --- |
+| Green Salve | Restore 30 % HP |
+| Blue Syrup | Restore 40 TP |
+| Rousing Bell | Revive a KO'd ally at 25 % HP |
+
+- Shared party stock, set per encounter (for example 4 / 3 / 2).
+- Used from the menu: choose item, choose who uses it, choose the target ally.
+- The user plays a short item move (`s 20, r 16`) that a hit interrupts (item
+  not consumed). The effect lands on the release frame.
+- A party-wide item cooldown (~3 s) keeps it from being spammed.
+
+### 3.11 Battle flow and results
+
+`intro` (enemies and party walk in, ~1 s, no input) → `fight` → `victory` or
+`defeat` (slow-motion beat) → `results`.
+
+Results screen: time, max combo (hits and damage), total damage dealt, damage
+taken, KOs, and a grade:
+
+```
+score = 100 + maxComboHits − 15 × partyKOs − max(0, seconds − encounter.par) / 2
+grade: S ≥ 140, A ≥ 110, B ≥ 80, C otherwise   (all tunable in constants)
+```
+
+Then: retry, or back to the mode select.
+
+**Party combo counter:** hits by any party member on any enemy add to one
+counter. It continues while at least one enemy is in hitstun or juggled by a
+party hit; it ends when none is. Max combo is tracked for results.
+
+### 3.12 Modes and lab tools
+
+- **Training**: one party member vs the dummy, as today. HP regen on.
+- **Battle**: party vs an encounter.
+- A mode select shows on load (and from the results screen); the URL hash keeps it
+  (`#training`, `#battle`) so reloads stay put.
+- Lab tools work in both modes: frame meter (for the controlled fighter),
+  hitboxes, half speed, pause + frame step, cancel on whiff, free arte chaining
+  (3.17), move table (with a character picker), and a gamepad readout (3.18). A **Lab** toggle shows the frame meter and
+  panel in battle mode; in training it's on by default.
+
+### 3.13 Stage and camera
+
+Four party members plus three or four enemies don't fit 880 px. Stage width
+becomes encounter data (training keeps 880, battles start at about 1440). The
+camera follows the controlled fighter, clamped to the stage, and still does the
+arcane zoom. The arena size stays 960 × 540 on screen.
+
+### 3.14 Controls
+
+The gamepad is the main way to play, laid out for a PlayStation-style pad
+(the same positions on any standard pad: ✕ bottom, ○ right, □ left, △ top).
+Every action can be rebound for keyboard and gamepad from the lab panel (M0),
+and bindings are saved in the browser.
+
+| Action | Keyboard | Gamepad (default) |
+| --- | --- | --- |
+| Move | A / D or arrows | Left stick or d-pad |
+| Base attack | J | ✕ |
+| Arte (neutral, ↑, ↓, ← / →) | K + direction | ○ + direction |
+| Arcane arte | U | △ |
+| Guard / backstep | L, then tap away | □, then tap away |
+| Jump | L + W (guard + up) | □ + up |
+| Cycle target | Space | R1 |
+| Switch character | Tab | L1 |
+| Battle menu | Esc or Enter | Options |
+| Lab pause / step / reset / hitboxes | P / O / R / H | Touchpad pauses; others unbound |
+
+Until M2 replaces it, the old jump button is Space / L1.
+
+Touch: the Jump button goes; Target, Switch and Menu buttons come in. Menu
+navigation works with arrows / WASD, J or Enter to confirm, K or Esc to go back,
+and the d-pad, ✕ and ○ on a gamepad.
+
+### 3.15 Battle menu
+
+Pressing menu pauses the battle and opens a DOM overlay on the arena with four
+tabs: **Items**, **Artes** (assign any learned arte to each ground and air slot,
+per character), **Control** (manual / semi-auto / auto per character, and who
+you control), **Strategy** (party-wide). Arte assignments and control modes are
+saved in `localStorage`. The DOM overlay keeps `render/` canvas-only and gets
+real text and focus handling for free; a small menu controller drives focus from
+`Input` so the gamepad works.
+
+### 3.16 The roster
+
+Default names (original); your local names come from `.env.local` (2.2).
+
+| Id (default name) | Role | Stats lean | Base | Artes (default slot) | Arcane |
+| --- | --- | --- | --- | --- | --- |
+| `sword` (Aldren) | Sword fighter | Balanced | Today's 3-hit chain, 2 air hits | Fang Wave (n), Rising Gale (↑), Piercing Rush (↓), Sever Step (side: advancing slash, new), Falling Talon (air ↓); learns Cross Edge | Crescent Storm |
+| `brawler` (Pell) | Fast brawler | Low HP, high AGL, fast startup, short reach, most TP per hit | 4-hit fist chain | Palm Burst (n), Rising Knee (↑ launcher), Sweep Kick (↓ knockdown), Dash Elbow (side, gap closer); learns Hook Flurry | Thousand Sparrows |
+| `caster` (Ysolde) | Caster | Low HP and ATK, high M.ATK, M.DEF and TP | 2-hit staff | Ember Bolt (n, short cast projectile), Frost Ring (↓, damage area at target), Mending Light (↑, single heal), Ward Song (side, area DEF buff); learns Healing Circle (area heal centred on a party target) and Spark Lance | Starfall (big damage area) |
+| `bow` (Wren) | Archer, long range | Medium HP, high AGL and LUCK, low DEF; prefers distance | Quick Shot, Quick Shot, Snap Kick (two arrows, then a close kick for when rushed); air: downward angled shot | Twin Shot (n, two arrows), Arc Volley (↑, arrows rain on an area at the target), Leg Shot (↓, low arrow, knockdown), Piercing Arrow (side, passes through everyone in line), Dive Shot (air ↓); learns Backflip Shot (leaps back while firing) | Skyfall Barrage |
+
+The `sword` character keeps every current move and number, so training mode
+feels identical after the refactor.
+
+### 3.17 Cancel rules
+
+Today's code makes arcane artes usable only as a cancel from an arte. That's
+dropped: arcane artes can be used freely from neutral, like any arte, as long as
+there's TP.
+
+Default cancel rules, during the active frames or early recovery, after a hit
+(or always with "cancel on whiff"):
+
+| From | Into | Allowed |
+| --- | --- | --- |
+| Base attack | Next base attack in its chain | Yes |
+| Base attack | Base arte or arcane arte | Yes |
+| Base arte | Arcane arte | Yes |
+| Base arte | Another base arte | **No** (default) |
+| Arcane arte | Anything | No |
+
+That is the existing "go up a tier" rule; only the arcane gate goes away.
+
+The lab gets a **free arte chaining** toggle (replacing "arcane only from an
+arte"): any arte can cancel into a *different* arte, the way the CC-based games
+allow. It's off by default, and worth trying once there are four move lists, to
+see whether the limit makes combos more interesting or just shorter.
+
+### 3.18 Gamepad
+
+Gamepad support exists in `engine/input.ts` but needs work. Things that can
+stop it working today:
+
+- It only reads `navigator.getGamepads()[0]`. Many setups put the controller
+  at index 1 or later (after a virtual or previously connected device), or
+  leave slot 0 null.
+- Browsers hide gamepads until a button is pressed with the page focused, and
+  there's no on-screen sign of whether a pad is seen.
+- Buttons are read with `pressed` only. Some pads and browsers report
+  triggers or non-standard mappings through `value` or `mapping: ''`.
+- The stick threshold is a fixed 0.5 with no deadzone.
+
+Fix (milestone M0):
+
+- Scan every connected pad each frame; use the last one that pressed something.
+- `gamepadconnected` / `gamepaddisconnected` listeners and a small on-screen
+  "Gamepad: name" indicator, plus a "press any button" hint.
+- Read buttons by `pressed || value > 0.5`; radial deadzone on the stick.
+- If the mapping isn't `standard`, warn in the lab panel and fall back to the
+  common layout.
+- A lab readout of raw buttons and axes so a mapping problem can be seen.
+- New actions (target, switch, menu, jump as guard + up) and menu navigation
+  get gamepad bindings as they land, per 3.14.
+
+---
+
+## 4. Milestones
+
+Every milestone ends with: the game runnable (`npm run dev`), `npm run
+typecheck` and `npm run build` clean, the README and in-page controls updated if
+controls changed, and one commit (feel changes described in frame-data terms,
+as CLAUDE.md asks). Each has a short manual check list to play through before
+committing.
+
+The suggested first milestone (refactor + jump + side arte) is split into M1
+and M2 so the pure refactor can be checked for "nothing changed" on its own.
+
+### M0. Gamepad fix and rebinding
+
+- Everything in 3.18 except the new actions: pad scanning, connect indicator,
+  `value`-based buttons, deadzone, raw readout in the lab panel.
+- Input reads logical actions (attack, arte, guard, ...) instead of letters.
+- PlayStation-style default pad layout (3.14).
+- Rebinding for keyboard and gamepad in the lab panel: click an action, press
+  the key or button; saved in the browser; reset to defaults. The Controls card
+  is generated from the live bindings.
+- First, so every later milestone can be checked on a pad.
+
+**Check:** rebinding a key works and survives a reload; today's full combo,
+guard and backstep still work on the keyboard. When a pad is connected: the
+indicator shows its name and the combo works from the pad alone.
+
+### M1. One Fighter model, driven by data (no feel change)
+
+- `Fighter` type; `battle.fighters[]`; `team`; the player and the dummy are both fighters.
+- `CharacterDef` / `EnemyDef` with the 2.5 stat set; `sword.ts` holds today's
+  moves and stats; the dummy's file holds the swing as a move (26 / 5 / 29, 90 dmg).
+- Party config and `VITE_PARTY_NAMES` (2.2): the controlled character shows its
+  configured name (Aldren, locally).
+- Controllers + `Intent`; `HumanController` and `DummyController`. Fighters no
+  longer read `Input`.
+- Per-fighter buffer, slot lookup replaces `pick()`, generic `strike(attacker, defender)`,
+  per-target hit log, per-defender juggle count, N-body separation, projectiles with owners.
+- Seeded RNG in the sim. Split `Options` into lab options and dummy mode.
+- Move ids namespaced; saved table edits migrate.
+- `Game` becomes `Battle`; files move toward the 2.6 layout (only what this
+  milestone touches).
+
+**Check:** J J J → ↑K → U still lands the same combo with the same damage; all
+three dummy modes work (guard crush, counter hit on the wind-up); frame meter,
+hitboxes, half speed, step, and saved edits all still work. The dummy swing now
+shows in the move table.
+
+### M2. Jump rework, four-direction artes, cancel rules
+
+- Guard + up jumps (keyboard and pad); Space jump removed; fixed forward /
+  neutral / back arc from takeoff; air drift removed.
+- Arte directions neutral / up / down / side; ground and air slot tables in data.
+- The sword character gets Sever Step on side.
+- Arcane artes usable from neutral; the "arcane only from an arte" option
+  becomes the "free arte chaining" lab toggle (3.17). Tier names become
+  Base attack / Base arte / Arcane arte in the table.
+- Controls table, README, touch buttons and aria-label updated.
+
+**Check:** jumping can't be steered after takeoff; air chains and Falling Talon
+still work; side arte fires from both directions and turns to the held one; U
+from neutral fires Crescent Storm; ↑K can't cancel into ↓K unless free chaining
+is on.
+
+### M3. Enemies, several at once, targeting
+
+- Thornback and Skitter with HP, death, and the approach / attack / guard /
+  keep-distance AI; enemy aggro.
+- Per-fighter hitstop (3.1); one hit pass per frame (2.7).
+- Target per fighter, target marker, Space / A cycles, auto-retarget on death.
+- Mode select: Training (today) or Battle (Aldren vs one encounter). Encounter
+  data, wider stage, following camera.
+- Party combo counter rules (3.11). Party members can be launched and knocked down.
+
+**Check:** Aldren alone can fight three enemies; a Piercing Rush through two
+enemies hits both; killing the target moves the marker; combo counter is right
+across targets; training mode unchanged.
+
+### M4. Battle flow and results
+
+- Intro, victory, defeat, results screen (time, max combo, damage dealt and
+  taken, KOs, grade), retry and back to mode select.
+- KO state for party members (a solo Aldren KO is a loss for now).
+- HP and TP regen off in battle; TP from base attack hits and enemy deaths (3.9).
+- Battle HUD v1: controlled character HP/TP, target name and HP, combo.
+
+**Check:** a full fight from intro to results both ways (win and lose).
+
+### M5. A second party member, party AI, switching
+
+- Pell's character file (proves "new character = data").
+- Party AI with the aggressive behaviour only; ally passes through allies.
+- Switch the controlled character (Tab / LB), camera follows.
+- HUD: a panel per party member (name, HP, TP, control-mode letter, controlled
+  highlight, KO greyed).
+- Lab: move table gets a character picker; frame meter follows the controlled fighter.
+
+**Check:** Aldren and Pell beat an encounter with you switching mid-combo; the
+AI ally chains and cancels through the same rules as you.
+
+### M6. Archer and control modes
+
+- The archer's file, with the extended projectiles (angle, pierce, volleys).
+- Manual / semi-auto / auto per character, with semi-auto approach (3.6).
+  Temporarily set from the lab panel until the menu exists.
+
+**Check:** Piercing Arrow hits two enemies in a row; Arc Volley lands on the
+target's area; semi-auto brawler runs in and punches a far target, stops
+approaching when you walk, and semi-auto archer fires from where it stands; auto mode keeps fighting while "controlled".
+
+### M7. Casting and Ysolde
+
+- Cast phase, cast circle and bar, interrupt on hit, effects as
+  action × shape (damage / heal / buff over single / area / proj), buff timers
+  and their HUD icons, meter cast code.
+- Ysolde's file. The Hexmoth enemy using the same spell code.
+- Party AI learns to heal and to avoid casting while threatened.
+
+**Check:** full four-member party; interrupting a Hexmoth cast works; Ysolde's
+single heal lands on the weakest ally; Healing Circle heals the chosen ally and
+everyone near them; Frost Ring hits a group.
+
+### M8. Party AI strategies
+
+- Aggressive / defensive / support from 3.7, set from the lab panel until M9.
+- Enemy AI polish: reaction delays, guard chance by type.
+
+**Check:** the three strategies look clearly different while you watch a full
+auto fight.
+
+### M9. Battle menu
+
+- Pause overlay with Artes, Control and Strategy tabs (Items arrives in M10),
+  keyboard and gamepad navigation, saved settings. The lab-panel stand-ins from
+  M6 and M8 go.
+
+**Check:** reassign Pell's up arte mid-battle and use it on resume; switch
+Ysolde to auto and the party to defensive from the menu, with a gamepad only.
+
+### M10. Items, KO and revive
+
+- Three items, shared stock per encounter, item cooldown, item use move with
+  interrupt; Items tab in the menu.
+- Full KO / revive rules; lose only when all four are down; results count KOs.
+
+**Check:** revive a KO'd ally with a Rousing Bell; an item use interrupted by
+a hit keeps the item.
+
+### M11. MVP pass
+
+- Balance pass on one or two encounters (HP, damage, TP, AI timings), all in data.
+- Touch controls for the new buttons; HUD layout check at small widths.
+- README, CLAUDE.md (new layout, per-fighter hitstop rule, "a character is
+  one data file"), in-page text. Push to `main` deploys.
+
+**MVP done when:** from a fresh load you can pick Battle, fight a mixed group
+with four characters, switch and re-assign mid-fight, use items, and reach a
+graded results screen, while training mode still has every lab tool.
+
+---
+
+## 5. Open questions
+
+1. **Headless sim check.** Once `battle/` is DOM-free (M1), a small script could
+   run an all-AI battle for a few thousand frames and fail on NaN positions or a
+   battle that never ends. Node 22+ can run it without new dependencies if
+   imports use `.ts` extensions (`allowImportingTsExtensions`). Worth adding at M5?
+2. **Ally body collision.** Allies passing through each other (Tales-like) is
+   the plan; say if you want them to block.
+3. **Keys.** Space for target and Tab for switch are proposals; easy to change.
+4. **Gamepad.** No pad connected yet. M0 still goes first since the fixes are
+   standard; its check waits until one is connected, and the lab readout will
+   show right away whether the pad is seen.
+
+Settled in review: side artes fire away from the target in manual only;
+default names are original, with local names from `.env.local`; arcane artes
+are usable freely; the pad (PlayStation-style) is the main input and
+every binding can be changed (M0); TP doesn't regenerate in battle; stat set as in 2.5 (AGL is
+mobility and evasion, LUCK is chance rolls); the third character is an archer;
+jumps go up-left, up or up-right.
