@@ -81,8 +81,16 @@ export const SWORD: CharacterDef = {
   // Which move each input uses. Artes listed here are the defaults;
   // the battle menu can reassign any learned arte to any slot.
   slots: {
-    ground: { base: 'base1', arte: { n: 'fang', up: 'gale', down: 'rush', side: 'sever' }, arcane: 'storm' },
-    air:    { base: 'air1',  arte: { n: 'fang', up: null,   down: 'talon', side: null }, arcane: 'storm' },
+    ground: {
+      base: { n: 'base1', up: 'rise', down: 'low', side: 'lunge' },  // chain starters (3.4)
+      arte: { n: 'fang', up: 'gale', down: 'rush', side: 'sever' },
+      arcane: 'storm',
+    },
+    air: {
+      base: { n: 'air1', up: null, down: 'airLow', side: null },
+      arte: { n: 'fang', up: null, down: 'talon', side: null },
+      arcane: 'storm',
+    },
   },
   ai: { range: 'close', preferred: 90 }, // hints for party AI (3.7)
 };
@@ -121,6 +129,7 @@ lunge hang proj self hold every land fin crush sw`) and gains a few:
 | Field | Purpose |
 | --- | --- |
 | `id: string` | Namespaced at load: `sword.base1` |
+| `next` (extended) | Still a single move id; can also be per direction, `{ n, up, down, side }`, so each hit of a base chain can branch on the held direction (3.4) |
 | `elem?: 'phys' \| 'magic'` | Which attack and defence stats apply (2.5); default `phys` |
 | `reach?: number` | How far it hits, for AI and semi-auto. Derived from `box`/`proj` when absent |
 | `proj` (extended) | Still accepts a speed number; also `{ speed, vy, pierce, range, count, gap }` for arrows: angled shots, piercing, volleys |
@@ -339,7 +348,7 @@ second and freeze your character on hits it didn't make.
 - `AIR_STEER` (default 0) allows a little drift if committed arcs feel too stiff
   in play; it's a tunable, not a mode.
 
-### 3.4 Four arte directions
+### 3.4 Four directions for artes and base attacks
 
 - Arte input reads the held direction at the press: up, down, side (left or
   right held), or neutral. Up and down win over side when diagonals are held.
@@ -350,6 +359,25 @@ second and freeze your character on hits it didn't make.
   falls back to the air neutral arte.
 - Each character learns more artes than it has slots (5 to 6 for 4 slots), so
   assignment in the menu is a real choice.
+
+**Base attacks are directional too**, and what each direction does depends on
+the character's weapon:
+
+- The same four directions (neutral, up, down, side) pick a different base
+  attack. For example, the sword's up is a rising anti-air slash, down a low
+  sweep, side a lunging thrust; the brawler's side is a dashing punch; the
+  archer's up is an angled shot at airborne targets.
+- Direction is read on **every** press, not only the first: a chain step's
+  `next` can be a single id or a per-direction map, so J, J, ↑J can end a chain
+  in a launcher and J, J, ↓J in a sweep. A direction with no entry falls back
+  to neutral.
+- Air base attacks work the same way (for example a downward air slash).
+- Base attacks are part of the character, not assignable in the menu; only
+  artes are.
+- Side follows the same rule as artes: in manual mode it turns to the held
+  direction, in semi-auto and auto it faces the target.
+- Party AI and semi-auto pick directional base attacks like any other move,
+  using each move's `reach` and launch values.
 
 ### 3.5 Spells: cast time, interrupt, effect
 
@@ -555,10 +583,10 @@ Default names (original); your local names come from `.env.local` (2.2).
 
 | Id (default name) | Role | Stats lean | Base | Artes (default slot) | Arcane |
 | --- | --- | --- | --- | --- | --- |
-| `sword` (Aldren) | Sword fighter | Balanced | Today's 3-hit chain, 2 air hits | Fang Wave (n), Rising Gale (↑), Piercing Rush (↓), Sever Step (side: advancing slash, new), Falling Talon (air ↓); learns Cross Edge | Crescent Storm |
-| `brawler` (Pell) | Fast brawler | Low HP, high AGL, fast startup, short reach, most TP per hit | 4-hit fist chain | Palm Burst (n), Rising Knee (↑ launcher), Sweep Kick (↓ knockdown), Dash Elbow (side, gap closer); learns Hook Flurry | Thousand Sparrows |
-| `caster` (Ysolde) | Caster | Low HP and ATK, high M.ATK, M.DEF and TP | 2-hit staff | Ember Bolt (n, short cast projectile), Frost Ring (↓, damage area at target), Mending Light (↑, single heal), Ward Song (side, area DEF buff); learns Healing Circle (area heal centred on a party target) and Spark Lance | Starfall (big damage area) |
-| `bow` (Wren) | Archer, long range | Medium HP, high AGL and LUCK, low DEF; prefers distance | Quick Shot, Quick Shot, Snap Kick (two arrows, then a close kick for when rushed); air: downward angled shot | Twin Shot (n, two arrows), Arc Volley (↑, arrows rain on an area at the target), Leg Shot (↓, low arrow, knockdown), Piercing Arrow (side, passes through everyone in line), Dive Shot (air ↓); learns Backflip Shot (leaps back while firing) | Skyfall Barrage |
+| `sword` (Aldren) | Sword fighter | Balanced | Today's 3-hit chain; ↑ rising slash (anti-air), ↓ low sweep, side lunging thrust; air: 2 hits, ↓ downward slash | Fang Wave (n), Rising Gale (↑), Piercing Rush (↓), Sever Step (side: advancing slash, new), Falling Talon (air ↓); learns Cross Edge | Crescent Storm |
+| `brawler` (Pell) | Fast brawler | Low HP, high AGL, fast startup, short reach, most TP per hit | 4-hit fist chain; ↑ uppercut, ↓ low kick, side dashing punch | Palm Burst (n), Rising Knee (↑ launcher), Sweep Kick (↓ knockdown), Dash Elbow (side, gap closer); learns Hook Flurry | Thousand Sparrows |
+| `caster` (Ysolde) | Caster | Low HP and ATK, high M.ATK, M.DEF and TP | 2-hit staff; ↑ overhead swing, ↓ low poke, side push-away strike (makes room to cast) | Ember Bolt (n, short cast projectile), Frost Ring (↓, damage area at target), Mending Light (↑, single heal), Ward Song (side, area DEF buff); learns Healing Circle (area heal centred on a party target) and Spark Lance | Starfall (big damage area) |
+| `bow` (Wren) | Archer, long range | Medium HP, high AGL and LUCK, low DEF; prefers distance | Quick Shot, Quick Shot, Snap Kick (two arrows, then a close kick for when rushed); ↑ angled shot at air targets, ↓ low shot, side hop-back shot; air: downward angled shot | Twin Shot (n, two arrows), Arc Volley (↑, arrows rain on an area at the target), Leg Shot (↓, low arrow, knockdown), Piercing Arrow (side, passes through everyone in line), Dive Shot (air ↓); learns Backflip Shot (leaps back while firing) | Skyfall Barrage |
 
 The `sword` character keeps every current move and number, so training mode
 feels identical after the refactor.
@@ -662,18 +690,21 @@ three dummy modes work (guard crush, counter hit on the wind-up); frame meter,
 hitboxes, half speed, step, and saved edits all still work. The dummy swing now
 shows in the move table.
 
-### M2. Jump rework, four-direction artes, cancel rules
+### M2. Jump rework, four-direction artes and base attacks, cancel rules
 
 - Guard + up jumps (keyboard and pad); Space jump removed; fixed forward /
   neutral / back arc from takeoff; air drift removed.
 - Arte directions neutral / up / down / side; ground and air slot tables in data.
+- Directional base attacks with per-direction chain branches (3.4); the sword
+  gets rising, low and lunging base attacks plus an air down slash.
 - The sword character gets Sever Step on side.
 - Arcane artes usable from neutral; the "arcane only from an arte" option
   becomes the "free arte chaining" lab toggle (3.17). Tier names become
   Base attack / Base arte / Arcane arte in the table.
 - Controls table, README, touch buttons and aria-label updated.
 
-**Check:** jumping can't be steered after takeoff; air chains and Falling Talon
+**Check:** J, J, ↑J ends in the rising slash and J, J, ↓J in the sweep;
+jumping can't be steered after takeoff; air chains and Falling Talon
 still work; side arte fires from both directions and turns to the held one; U
 from neutral fires Crescent Storm; ↑K can't cancel into ↓K unless free chaining
 is on.
