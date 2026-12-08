@@ -11,10 +11,10 @@
 <body>
 
 <div class="band">
-<div class="top"><h1>Linear Motion Lab</h1><p>A greybox Tales-style battle engine. Base chain into artes into an arcane arte, with every number editable below. Click the arena, then play.</p></div>
+<div class="top"><h1>Linear Motion Lab</h1><p>A greybox Tales-style battle engine. Base attacks into base artes into an arcane arte, with every number editable below. Click the arena, then play.</p></div>
 
 <div class="arena" id="arena"><canvas id="cv" tabindex="0" aria-label="Battle arena"></canvas><div class="pz">Paused. <kbd>P</kbd> resumes, <kbd>O</kbd> steps one frame</div></div>
-<div class="touch" id="touch"><div class="pad"><button data-b="up" aria-label="Up">↑</button><button data-b="left" aria-label="Left">←</button><button data-b="down" aria-label="Down">↓</button><button data-b="right" aria-label="Right">→</button></div><div class="btns"><button data-b="guard">Guard</button><button data-b="jump">Jump</button><button data-b="atk">Attack</button><button data-b="arte">Arte</button><button data-b="arc">Arcane</button><button data-b="pause">Pause</button></div></div>
+<div class="touch" id="touch"><div class="pad"><button data-b="up" aria-label="Up">↑</button><button data-b="left" aria-label="Left">←</button><button data-b="down" aria-label="Down">↓</button><button data-b="right" aria-label="Right">→</button></div><div class="btns"><button data-b="guard">Guard</button><button data-b="atk">Attack</button><button data-b="arte">Arte</button><button data-b="arc">Arcane</button><button data-b="pause">Pause</button></div></div>
 
 <div class="grid">
 <section class="card"><h2>Readout</h2>
@@ -23,7 +23,7 @@
 </section>
 <section class="card"><h2>Controls</h2>
 <table class="binds"><thead><tr><th>Action</th><th colspan="2">Keyboard</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
-<p class="note">Arte aims with up or down. Guard, then tap away from the dummy to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Try attack ×3, then up + arte, then arcane.</p>
+<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. Guard, then tap away from the dummy to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes work from neutral too.</p>
 <div class="row"><button id="bBinds">Reset controls</button></div>
 </section>
 <section class="card"><h2>Lab settings</h2>
@@ -31,7 +31,7 @@
 <label><input type="checkbox" id="oBox">Show hitboxes <kbd>H</kbd></label>
 <label><input type="checkbox" id="oSlow">Half speed</label>
 <label><input type="checkbox" id="oWhiff">Cancel on whiff</label>
-<label><input type="checkbox" id="oArc" checked>Arcane artes only from an arte</label>
+<label><input type="checkbox" id="oChain">Free arte chaining (any arte into a different arte)</label>
 <label><input type="checkbox" id="oMute">Mute</label>
 </div>
 <div class="row"><label for="oMode">Dummy</label><select id="oMode"><option value="stand">Stands</option><option value="guard">Guards</option><option value="swing">Swings back</option></select><button id="bPause">Pause</button><button id="bReset">Reset</button></div>
@@ -40,7 +40,7 @@
 <p class="padst" id="padSt">No gamepad yet. Connect one and press any button.</p>
 <p class="note" id="padWarn" hidden>This pad doesn't use the standard mapping, so buttons may be in odd places. Rebind them in Controls.</p>
 <dl class="ro"><dt>Held</dt><dd id="padHeld">—</dd><dt>Stick</dt><dd id="padAxes">—</dd></dl>
-<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard, L1 jump, Options pause. Any standard pad works with the same button positions.</p>
+<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard (□ + up jumps), Options pause. Any standard pad works with the same button positions.</p>
 </section>
 </div>
 

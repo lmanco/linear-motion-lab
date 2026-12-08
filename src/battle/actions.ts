@@ -1,7 +1,6 @@
 import type { Dir } from '../data/defs';
-import type { Move } from '../data/moves';
+import { nextOf, type Move } from '../data/moves';
 import { BACKSTEP } from '../engine/constants';
-import { AIR_DRIFT } from '../engine/constants';
 import type { Action, ActionKind, Aim } from '../engine/types';
 import type { Battle } from './battle';
 import type { Fighter } from './fighter';
@@ -42,7 +41,8 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
     f.st = 'free';
     f.vy = f.char.motion.jumpVy;
     f.air = true;
-    f.vx = f.intent.h * AIR_DRIFT;
+    // The arc is fixed at takeoff: up-back, straight up or up-forward.
+    f.vx = Math.sign(f.intent.h) * f.char.motion.jumpVx;
     b.sfx.play('swing');
     return true;
   }
@@ -61,25 +61,20 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
     if (!b.cancelOpen(f)) return false;
     const cur = f.mv!;
     if (a.act === 'atk') {
-      if (!cur.next) return false;
-      id = cur.next;
+      const next = nextOf(cur, a.dir ?? 'n');
+      if (!next) return false;
+      id = next;
     } else {
       id = pick(f, a.act, a.dir);
       if (!id) return true;
       const t = b.moves[id];
-      if (t.tier <= cur.tier) return false;
-      if (t.tier === 2 && b.opt.arcReq && cur.tier !== 1) return false;
+      // Up a tier (base attack → base arte → arcane arte), or with free chaining any arte into a different arte.
+      const free = b.opt.freeChain && cur.tier >= 1 && t.id !== cur.id;
+      if (t.tier <= cur.tier && !free) return false;
     }
   } else if (f.st === 'free' || f.st === 'guard') {
     id = pick(f, a.act, a.dir);
     if (!id) return true;
-    if (b.moves[id].tier === 2 && b.opt.arcReq) {
-      if (mine) {
-        b.note('Arcane artes cancel from an arte');
-        b.sfx.play('nope');
-      }
-      return true;
-    }
   } else {
     return false;
   }

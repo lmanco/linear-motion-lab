@@ -18,8 +18,13 @@ export const JUGGLE_GRAVITY_PER_HIT = 0.012;
 export const JUGGLE_GRAVITY_MAX = 0.35;
 export const GROUND_FRICTION = 0.82;
 
-/** Air steering toward the held direction (removed in M2, when jumps become committed arcs). */
-export const AIR_DRIFT = 3.6;
+/** Share of the way air velocity moves toward the held direction each frame. 0: jumps are committed arcs. */
+export const AIR_STEER = 0;
+/**
+ * Frames a guard + away tap waits before it becomes a backstep, so a guard + up-and-back
+ * diagonal (pressed a frame apart) jumps back instead.
+ */
+export const BACKSTEP_JUMP_GRACE = 2;
 /** How far from the stage edges a body's centre stays, per team. */
 export const STAGE_MARGIN = { party: 20, enemy: 22 } as const;
 /** Width two grounded bodies keep between their centres. */

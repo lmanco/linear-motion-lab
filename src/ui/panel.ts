@@ -37,7 +37,7 @@ export class Panel {
     bind('oBox', 'box');
     bind('oSlow', 'slow');
     bind('oWhiff', 'whiff');
-    bind('oArc', 'arcReq');
+    bind('oChain', 'freeChain');
     bind('oMute', 'mute');
     const mode = $<HTMLSelectElement>('oMode');
     mode.addEventListener('change', () => {
@@ -96,7 +96,7 @@ export class Panel {
     const pz = document.querySelector('.pz');
     if (pz) pz.innerHTML = `Paused. <kbd>${this.bound('pause')}</kbd> resumes, <kbd>${this.bound('step')}</kbd> steps one frame`;
     this.canvas.setAttribute('aria-label',
-      `Battle arena. Move with ${this.bound('left')} and ${this.bound('right')}, attack with ${this.bound('atk')}, arte with ${this.bound('arte')}, arcane arte with ${this.bound('arc')}, guard with ${this.bound('guard')}, jump with ${this.bound('jump')}.`);
+      `Battle arena. Move with ${this.bound('left')} and ${this.bound('right')}, attack with ${this.bound('atk')}, arte with ${this.bound('arte')}, arcane arte with ${this.bound('arc')}; guard with ${this.bound('guard')}, guard and up to jump.`);
   }
 
   /** Waits for the next key or pad button and binds it to the clicked action. */

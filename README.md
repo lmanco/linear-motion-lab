@@ -8,8 +8,9 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 
 ## What's in it
 
-- A three-hit base chain, four artes on the ground and in the air, and an arcane arte
-- Tier cancels: base → arte → arcane, on hit by default
+- Directional base attacks (neutral, up, down, side) whose chains branch on the held direction, five base artes on the ground and in the air, and an arcane arte
+- Tier cancels: base attack → base arte → arcane arte, on hit by default; arcane artes also work from neutral; a lab toggle allows free arte-to-arte chaining
+- Committed jumps (guard + up): up-back, straight up or up-forward, no steering in the air
 - An eight-frame input buffer, hitstop scaled to damage, screen shake, launchers and juggles with gravity that grows with combo length, knockdowns
 - Guard, and a backstep with invulnerable frames
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
@@ -23,11 +24,11 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Move | A / D or arrows | Left stick or d-pad |
-| Jump | Space | L1 |
-| Base attack (chain ×3) | J | ✕ |
-| Arte (aim with up or down) | K | ○ |
-| Arcane arte (after an arte) | U | △ |
+| Base attack (chain ×3; up, down or side changes it) | J | ✕ |
+| Base arte (neutral, up, down or side) | K | ○ |
+| Arcane arte | U | △ |
 | Guard / backstep | L, then tap away from the dummy | □, then tap away |
+| Jump (add a side for forward or back) | L + W | □ + up |
 | Pause / step / reset | P / O / R | Options pauses |
 | Hitboxes | H | |
 

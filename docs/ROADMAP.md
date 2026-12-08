@@ -561,7 +561,7 @@ and bindings are saved in the browser.
 | Battle menu | Esc or Enter | Options |
 | Lab pause / step / reset / hitboxes | P / O / R / H | Touchpad pauses; others unbound |
 
-Until M2 replaces it, the old jump button is Space / L1.
+The separate jump button (Space / L1) was removed in M2.
 
 Touch: the Jump button goes; Target, Switch and Menu buttons come in. Menu
 navigation works with arrows / WASD, J or Enter to confirm, K or Esc to go back,

@@ -1,5 +1,5 @@
 import type { Move } from '../data/moves';
-import { BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN } from '../engine/constants';
+import { BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, KNOCKDOWN_FRAMES } from '../engine/constants';
 import type { EnemyDef } from '../data/defs';
 import type { Battle } from './battle';
 import type { Fighter } from './fighter';
@@ -68,6 +68,13 @@ export function strike(
   }
   def.face = dir > 0 ? -1 : 1;
   def.flash = 6;
+  if (m.knock && !def.air) {
+    // Swept off their feet: straight to knockdown, which ends the juggle.
+    def.st = 'down';
+    def.t = KNOCKDOWN_FRAMES;
+    b.dust(def.x);
+    b.leftHitstun(def);
+  }
 
   b.stop = m.stop ?? Math.min(12, 4 + Math.round(dmg / 20));
   b.shake = Math.max(b.shake, m.tier === 2 ? 9 : 3 + dmg / 30);

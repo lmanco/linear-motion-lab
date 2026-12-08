@@ -60,7 +60,8 @@ export interface LabOptions {
   box: boolean;
   slow: boolean;
   whiff: boolean;
-  arcReq: boolean;
+  /** Any arte can cancel into a different arte, CC-style, instead of only going up a tier. */
+  freeChain: boolean;
   mute: boolean;
 }
 
@@ -72,7 +73,8 @@ export interface TrainingSettings {
 }
 
 export type ActionKind = 'atk' | 'arte' | 'arc' | 'jump' | 'back';
-export type Aim = 'up' | 'down' | null;
+/** Held direction for a move; null is neutral. Side means toward or away, whichever is held. */
+export type Aim = 'up' | 'down' | 'side' | null;
 
 export interface Action {
   act: ActionKind;

@@ -1,6 +1,6 @@
 import { phaseOf, type Move } from '../data/moves';
 import {
-  AIR_DRIFT, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
+  AIR_STEER, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
   JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, TRAINING_HP_REGEN,
 } from '../engine/constants';
 import { hitbox, hurtbox, overlaps } from '../engine/geometry';
@@ -42,8 +42,8 @@ export function stepFighter(b: Battle, f: Fighter): void {
         // Fighters that can't walk (the dummy) keep sliding off knockback instead of stopping dead.
         if (f.char.motion.walk) f.vx = h * f.char.motion.walk;
         f.face = h ? (h > 0 ? 1 : -1) : toward;
-      } else if (h) {
-        f.vx += (h * AIR_DRIFT - f.vx) * 0.08;
+      } else if (h && AIR_STEER) {
+        f.vx += (h * f.char.motion.jumpVx - f.vx) * AIR_STEER;
       }
     }
   }

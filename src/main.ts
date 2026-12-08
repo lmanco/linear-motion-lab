@@ -13,7 +13,7 @@ import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
-const opt: LabOptions = { box: false, slow: false, whiff: false, arcReq: true, mute: false };
+const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: false };
 const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);

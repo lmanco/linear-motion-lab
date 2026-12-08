@@ -8,6 +8,8 @@
  * y is negative upward.
  */
 
+import type { Dir } from './defs';
+
 /** 0 = base attack, 1 = base arte, 2 = arcane arte. Cancels must go up a tier. */
 export type Tier = 0 | 1 | 2;
 
@@ -37,8 +39,11 @@ export interface Move {
   /** TP cost. */
   tp: number;
   box?: Box;
-  /** The move a further base-attack press chains into (same character). */
-  next?: string;
+  /**
+   * The move a further base-attack press chains into (same character): one id,
+   * or one per held direction (a missing direction falls back to neutral).
+   */
+  next?: string | Partial<Record<Dir, string>>;
   /** Forward step on the first active frame (grounded only). */
   lunge?: number;
   /** Hover in the air during startup and active frames. */
@@ -55,6 +60,8 @@ export interface Move {
   land?: boolean;
   /** Knockback for the final hit of a multi-hit move. */
   fin?: [number, number];
+  /** Knocks a grounded target straight down (ends the combo). */
+  knock?: boolean;
   /** Breaks guard. */
   crush?: boolean;
   /** Hitstop on hit, overriding the damage-scaled default. */
@@ -76,7 +83,13 @@ export const EDITABLE = ['s', 'a', 'r', 'dmg', 'stun', 'tp'] as const;
 export type EditableKey = (typeof EDITABLE)[number];
 export const minFor = (k: EditableKey): number => (k === 's' || k === 'a' ? 1 : 0);
 
-export const TIER_NAMES = ['Base', 'Arte', 'Arcane'] as const;
+export const TIER_NAMES = ['Base attack', 'Base arte', 'Arcane arte'] as const;
+
+/** The chain follow-up for a held direction, if any. */
+export function nextOf(m: Move, dir: Dir): string | undefined {
+  if (!m.next) return undefined;
+  return typeof m.next === 'string' ? m.next : m.next[dir] ?? m.next.n;
+}
 
 export type Phase = 's' | 'a' | 'r';
 export const phaseOf = (m: Move, f: number): Phase => (f <= m.s ? 's' : f <= m.s + m.a ? 'a' : 'r');

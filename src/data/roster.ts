@@ -10,8 +10,16 @@ export const CHARACTERS: Record<string, CharacterDef> = { [SWORD.id]: SWORD };
 export const ENEMIES: Record<string, EnemyDef> = { [DUMMY.id]: DUMMY };
 
 /** A def's moves with namespaced ids ('sword.base1'), chain links included. */
-export const namespacedMoves = (def: CharacterDef): Move[] =>
-  def.moves.map((m) => ({ ...m, id: `${def.id}.${m.id}`, next: m.next && `${def.id}.${m.next}` }));
+export function namespacedMoves(def: CharacterDef): Move[] {
+  const ns = (id: string) => `${def.id}.${id}`;
+  return def.moves.map((m) => ({
+    ...m,
+    id: ns(m.id),
+    next: m.next === undefined ? undefined
+      : typeof m.next === 'string' ? ns(m.next)
+      : Object.fromEntries(Object.entries(m.next).map(([d, id]) => [d, ns(id)])),
+  }));
+}
 
 /** Default moves of every character and enemy, in table order. */
 export const ALL_DEFAULT_MOVES: readonly Move[] = [
