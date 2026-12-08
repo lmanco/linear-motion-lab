@@ -158,11 +158,11 @@ export const PARTY: PartySlot[] = [
 
 ```sh
 # .env.local (gitignored, read by Vite at dev and build time)
-VITE_PARTY_NAMES=Aldren,Pell,Ysolde,Wren
+VITE_PARTY_NAMES=Ash,,Bryn,Cole
 ```
 
 - `VITE_PARTY_NAMES` renames the slots in order; a blank entry keeps the default.
-  Here: Aldren (sword), Pell (brawler), Ysolde (caster), Wren (bow).
+  Slot order: sword, brawler, caster, bow. Local names stay out of commits.
 - Inside the game everything goes by fighter `uid` and character id, never by
   name, so duplicate or changed names can't break anything.
 - `.env.local` is in `.gitignore` (`*.local`), so the deployed site, built in CI,
@@ -680,7 +680,7 @@ indicator shows its name and the combo works from the pad alone.
 - `CharacterDef` / `EnemyDef` with the 2.5 stat set; `sword.ts` holds today's
   moves and stats; the dummy's file holds the swing as a move (27 / 5 / 29, 90 dmg).
 - Party config and `VITE_PARTY_NAMES` (2.2): the controlled character shows its
-  configured name (Aldren, locally).
+  configured name.
 - Controllers + `Intent`; `HumanController` and `DummyController`. Fighters no
   longer read `Input`.
 - Per-fighter buffer, slot lookup replaces `pick()`, generic `strike(attacker, defender)`,

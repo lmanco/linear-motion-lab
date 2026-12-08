@@ -3,7 +3,7 @@
  * defaults; set VITE_PARTY_NAMES in .env.local (gitignored) to rename the
  * slots in order, for example:
  *
- *   VITE_PARTY_NAMES=Aldren,Pell,Ysolde,Wren
+ *   VITE_PARTY_NAMES=Ash,,Bryn,Cole
  *
  * A blank entry keeps the default. Names are display text only: the game
  * goes by character id and fighter uid.
