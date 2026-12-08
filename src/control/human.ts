@@ -38,7 +38,7 @@ export class HumanController implements Controller {
       case 'guard': if (i.held('up')) this.jump(b, f); break;
       case 'left':
       case 'right':
-        // Tap away from the target while guarding to backstep (unless up follows: that's a back jump).
+        // Tap backward (away from where you face) while guarding to backstep (unless up follows: that's a back jump).
         if (i.held('guard') && (btn === 'left' ? -1 : 1) === -f.face) {
           if (i.held('up')) this.jump(b, f);
           else if (BACKSTEP_JUMP_GRACE) this.pendingBack = BACKSTEP_JUMP_GRACE;

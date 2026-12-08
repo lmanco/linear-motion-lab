@@ -324,8 +324,13 @@ second and freeze your character on hits it didn't make.
 
 ### 3.2 Targeting and the line
 
-- Every fighter has a `target`. "Toward the target" replaces "toward the dummy"
-  everywhere: facing while idle, guard direction, side-arte direction, backstep.
+- Every fighter has a `target`: what its moves aim at, what the marker shows,
+  and what semi-auto and AI turn toward.
+- Facing is not automatic. A party member you control keeps facing the way you
+  last moved or attacked, standing or guarding; backstep goes away from where
+  you face. AI (party AI, enemies, the dummy) turns toward its target through
+  its intent; semi-auto turns toward the target when it attacks.
+- Getting hit turns enemies toward the attacker, not party members.
 - The controlled character's target gets a marker (a downward chevron above
   its head) and its HP bar at the top of the HUD.
 - Target cycle button steps through living enemies ordered by x.

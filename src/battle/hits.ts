@@ -66,7 +66,8 @@ export function strike(
   } else if (def.air) {
     def.vy = Math.min(def.vy, -3.2);
   }
-  def.face = dir > 0 ? -1 : 1;
+  // Enemies turn to face whoever hit them; party members keep the facing you gave them.
+  if (def.team === 'enemy') def.face = dir > 0 ? -1 : 1;
   def.flash = 6;
   if (m.knock && !def.air) {
     // Swept off their feet: straight to knockdown, which ends the juggle.

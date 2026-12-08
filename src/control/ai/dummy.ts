@@ -21,8 +21,9 @@ export class DummyController implements Controller {
     f.intent.h = 0;
     f.intent.v = 0;
     f.intent.guard = mode === 'guard';
-    if (mode !== 'swing' || f.st !== 'free') return;
     const t = b.targetOf(f);
+    f.intent.face = t ? (t.x >= f.x ? 1 : -1) : 0;
+    if (mode !== 'swing' || f.st !== 'free') return;
     if (t && Math.abs(t.x - f.x) < DUMMY_SWING_RANGE) {
       if (++this.cd > DUMMY_SWING_DELAY) {
         this.cd = 0;

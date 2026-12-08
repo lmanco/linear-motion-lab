@@ -27,7 +27,7 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Base attack (chain ×3; up, down or side changes it) | J | ✕ |
 | Base arte (neutral, up, down or side) | K | ○ |
 | Arcane arte | U | △ |
-| Guard / backstep | L, then tap away from the dummy | □, then tap away |
+| Guard / backstep | L, then tap backward | □, then tap backward |
 | Jump (add a side for forward or back) | L + W | □ + up |
 | Pause / step / reset | P / O / R | Options pauses |
 | Hitboxes | H | |

@@ -8,9 +8,15 @@ export interface Intent {
   /** -1 up, 0, 1 down. */
   v: number;
   guard: boolean;
+  /**
+   * Facing to turn to while standing or guarding, or 0 to keep the current one.
+   * Humans leave it 0: a party member only turns when you move or attack.
+   * AI sets it to turn toward its target.
+   */
+  face: -1 | 0 | 1;
 }
 
-export const idleIntent = (): Intent => ({ h: 0, v: 0, guard: false });
+export const idleIntent = (): Intent => ({ h: 0, v: 0, guard: false, face: 0 });
 
 /** Drives one fighter: a human on the keyboard or pad, or an AI. */
 export interface Controller {

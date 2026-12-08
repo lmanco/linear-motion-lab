@@ -18,8 +18,7 @@ function recover(b: Battle, f: Fighter): void {
 /** One frame of a fighter: its state, its move, physics and landing. */
 export function stepFighter(b: Battle, f: Fighter): void {
   const h = f.intent.h;
-  const tgt = b.targetOf(f);
-  const toward = tgt ? (tgt.x >= f.x ? 1 : -1) : f.face;
+  const turn = f.intent.face;
 
   if (f.inv > 0) f.inv--;
   if (f.flash > 0) f.flash--;
@@ -35,13 +34,14 @@ export function stepFighter(b: Battle, f: Fighter): void {
     if (!f.air && f.intent.guard) {
       f.st = 'guard';
       if (f.char.motion.walk) f.vx *= 0.6;
-      f.face = toward;
+      if (turn) f.face = turn;
     } else {
       f.st = 'free';
       if (!f.air) {
         // Fighters that can't walk (the dummy) keep sliding off knockback instead of stopping dead.
         if (f.char.motion.walk) f.vx = h * f.char.motion.walk;
-        f.face = h ? (h > 0 ? 1 : -1) : toward;
+        if (h) f.face = h > 0 ? 1 : -1;
+        else if (turn) f.face = turn;
       } else if (h && AIR_STEER) {
         f.vx += (h * f.char.motion.jumpVx - f.vx) * AIR_STEER;
       }
