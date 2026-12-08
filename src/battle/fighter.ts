@@ -54,6 +54,8 @@ export interface Fighter extends Body {
   stop: number;
   /** Frames this fighter has been simulated (not counting its hitstop); stamps its input buffer. */
   clock: number;
+  /** Ironstance left in the current move: hits that deal less don't stagger. */
+  iron: number;
   /** HP ran out: on its way to KO, no longer hit or targeted. */
   dying: boolean;
   /** Recent damage taken, newest last (enemies use it to pick who to chase). */
@@ -82,6 +84,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
-    stop: 0, clock: 0, dying: false, hurtBy: [],
+    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [],
   };
 }

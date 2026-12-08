@@ -734,6 +734,13 @@ each attack (`Behaviour.rest`). Party HP only clamps at 0 until KO and defeat
 land (M4, M10). Small known difference in training: a projectile hit no longer
 freezes its shooter.
 
+**Added after play-testing:** enemies couldn't get a hit in during your
+combos. Now hitstun decays from the 5th hit of a combo on one enemy (×0.08 per
+hit, down to 35 %); enemy moves can carry ironstance (Thornback's smash 150,
+follow-up 60, Root Heave 160); enemies watch while stunned and, the moment
+they're free, guard or hit back (`Behaviour.retaliate`). No break-out: it
+would cut combo potential.
+
 ### M4. Battle flow and results
 
 - Intro, victory, defeat, results screen (time, max combo, damage dealt and

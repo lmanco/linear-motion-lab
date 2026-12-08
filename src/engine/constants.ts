@@ -57,3 +57,9 @@ export const BLOCKSTUN_FRACTION = 0.6;
 export const BLOCK_PUSH = 1.3;
 /** Counter hits (hitting a target during its own move) stretch hitstun. */
 export const COUNTER_STUN = 1.3;
+/**
+ * Hitstun decay: from hit `from` of a combo on one fighter, each hit's stun
+ * shrinks by `per`, down to `min` of its value, so long strings open gaps the
+ * defender can guard or hit back through. The training dummy is exempt.
+ */
+export const HITSTUN_DECAY = { from: 5, per: 0.08, min: 0.35 };

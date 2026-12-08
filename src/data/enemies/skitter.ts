@@ -23,6 +23,6 @@ export const SKITTER: EnemyDef = {
   behaviour: {
     reaction: 10, think: [24, 48], rest: 40,
     weights: { approach: 3, attack: 3, keepAway: 3, wait: 3 },
-    preferred: 70, keepDistance: 120, guardChance: 0.15, chainChance: 0.6,
+    preferred: 70, keepDistance: 120, guardChance: 0.15, chainChance: 0.6, retaliate: 0.35,
   },
 };

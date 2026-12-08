@@ -22,6 +22,7 @@ function startMove(b: Battle, f: Fighter, m: Move): void {
   f.mv = m;
   f.mf = 0;
   f.conf = false;
+  f.iron = m.iron ?? 0;
   f.hitLog.clear();
   f.mid++;
   f.tp -= m.tp;

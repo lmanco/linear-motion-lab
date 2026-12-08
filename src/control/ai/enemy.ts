@@ -28,6 +28,8 @@ export class EnemyAI implements Controller {
   private chainRolled = -1;
   /** Last move instance seen finishing, to rest after each attack. */
   private restedAfter = 0;
+  /** Was in hitstun, knockdown or blockstun last frame. */
+  private wasStuck = false;
 
   constructor(private be: Behaviour, seed: number) {
     // Stagger first decisions so a group doesn't move in lockstep.
@@ -58,19 +60,11 @@ export class EnemyAI implements Controller {
       }
       return;
     }
-    if (f.st !== 'free' && f.st !== 'guard') {
-      this.guarding = false;
-      it.guard = false;
-      return;
-    }
-    if (f.mid !== this.restedAfter) {
-      // Just finished an attack: catch its breath before the next decision.
-      this.restedAfter = f.mid;
-      this.plan = 'wait';
-      this.next = Math.max(this.next, this.be.rest);
-    }
 
-    // Guard what it sees coming, once it has had time to react.
+    // Guard what it sees coming, once it has had time to react. While stuck in
+    // hitstun it watches the next attack: when the stun runs out (combo gaps,
+    // from hitstun decay) it can come out guarding with no reaction delay.
+    const stuck = f.st !== 'free' && f.st !== 'guard';
     const key = this.threatKey(b, f);
     if (key !== this.threat) {
       this.threat = key;
@@ -78,11 +72,33 @@ export class EnemyAI implements Controller {
       this.guardRolled = false;
       this.guarding = false;
     }
-    if (key && !this.guardRolled && f.clock - this.threatSeen >= this.be.reaction) {
+    if (key && !this.guardRolled && (stuck || f.clock - this.threatSeen >= this.be.reaction)) {
       this.guardRolled = true;
       this.guarding = b.rng.next() < this.be.guardChance;
     }
     it.guard = !!key && this.guarding;
+    if (stuck) {
+      this.wasStuck = true;
+      return;
+    }
+    if (this.wasStuck) {
+      // Just got free (out of hitstun, knockdown or blockstun): hit back right away, sometimes
+      // (an ironstance move can plough through the next hit).
+      this.wasStuck = false;
+      if (!it.guard && b.rng.next() < this.be.retaliate) {
+        const dir = this.attackFor(b, f, dist);
+        if (dir !== undefined) {
+          b.queue(f, 'atk', dir);
+          return;
+        }
+      }
+    }
+    if (f.mid !== this.restedAfter) {
+      // Just finished an attack: catch its breath before the next decision.
+      this.restedAfter = f.mid;
+      this.plan = 'wait';
+      this.next = Math.max(this.next, this.be.rest);
+    }
     if (it.guard) return;
 
     if (--this.next <= 0) this.decide(b, dist);

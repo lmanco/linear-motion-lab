@@ -284,6 +284,17 @@ export class Renderer {
       cx.stroke();
       cx.restore();
     }
+    // Ironstance: a steel outline while the move can shrug off hits.
+    if (m && ph !== 'r' && f.iron > 0) {
+      cx.save();
+      cx.strokeStyle = '#c9d3e0';
+      cx.globalAlpha = 0.35 + 0.25 * Math.sin(f.mf / 2);
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.ellipse(f.x, f.y - f.char.body.h / 2, f.char.body.w * 0.8, f.char.body.h * 0.62, 0, 0, Math.PI * 2);
+      cx.stroke();
+      cx.restore();
+    }
     const ko = f.st === 'ko';
     const down = f.st === 'down' || ko;
     this.fighter(f, down, look.light, look.dark, lean, ko ? Math.max(0, f.t / KO_FADE) : f.inv > 0 ? 0.5 : 1, kw, kh);

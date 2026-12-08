@@ -62,8 +62,14 @@ export interface Move {
   fin?: [number, number];
   /** Knocks a grounded target straight down (ends the combo). */
   knock?: boolean;
-  /** Breaks guard. */
+  /** Breaks guard (and ironstance). */
   crush?: boolean;
+  /**
+   * Ironstance: stance points during startup and active frames. A hit that
+   * deals less damage than what's left is absorbed (the damage still lands)
+   * and costs that much; a bigger one breaks the stance and staggers.
+   */
+  iron?: number;
   /** Hitstop on hit, overriding the damage-scaled default. */
   stop?: number;
   /** Blockstun on the guarding target; default 60 % of stun. 0 leaves it free to act. */

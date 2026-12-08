@@ -94,6 +94,8 @@ export interface Behaviour {
   guardChance: number;
   /** Chance to press on into its chain after a hit. */
   chainChance: number;
+  /** Chance to attack the moment it gets out of hitstun, knockdown or blockstun (when not guarding). */
+  retaliate: number;
 }
 
 export interface EnemyDef extends CharacterDef {
@@ -101,6 +103,8 @@ export interface EnemyDef extends CharacterDef {
   dummy?: true;
   /** AI for real enemies (the dummy has its own modes). */
   behaviour?: Behaviour;
+  /** Hitstun decay for this enemy, overriding HITSTUN_DECAY. */
+  decay?: { from: number; per: number; min: number };
 }
 
 /** Slots with nothing in them, to fill in per direction. */

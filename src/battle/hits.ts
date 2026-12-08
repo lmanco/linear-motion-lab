@@ -1,5 +1,7 @@
-import type { Move } from '../data/moves';
-import { AGGRO_WINDOW, BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, KNOCKDOWN_FRAMES, TP_ON_KILL } from '../engine/constants';
+import { phaseOf, type Move } from '../data/moves';
+import {
+  AGGRO_WINDOW, BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, HITSTUN_DECAY, KNOCKDOWN_FRAMES, TP_ON_KILL,
+} from '../engine/constants';
 import type { EnemyDef } from '../data/defs';
 import type { Battle } from './battle';
 import type { Fighter } from './fighter';
@@ -7,6 +9,7 @@ import type { Fighter } from './fighter';
 const TIER_SPARK = ['#ffffff', '#ffcf5a', '#ff4d7e'];
 const GUARD_SPARK = '#7fd8ff';
 const PARTY_HURT = '#f08a5d';
+const IRON_SPARK = '#c9d3e0';
 
 /** Damage from a move: base × attacker ATK / defender DEF. */
 export const damageOf = (m: Move, att: Fighter, def: Fighter): number =>
@@ -55,6 +58,30 @@ export function strike(
   }
   if (guarding) b.note('Guard crush');
 
+  // Ironstance: a move with stance points shrugs off hits until their damage uses the points up.
+  const own = def.st === 'move' ? def.mv : null;
+  if (own && def.iron > 0 && phaseOf(own, def.mf) !== 'r') {
+    const dmg = damageOf(m, att, def);
+    if (dmg < def.iron && !m.crush) {
+      def.iron -= dmg;
+      if (def.team === 'enemy') {
+        if (!b.fighters.some((e) => e.team === 'enemy' && e.st === 'hit')) b.combo = { hits: 0, dmg: 0 };
+        b.combo.hits++;
+        b.combo.dmg += dmg;
+      }
+      hurt(b, att, def, m, dmg);
+      def.flash = 3;
+      hitstop(b, att, def, 4, m, freeze);
+      b.spark(hx, hy, IRON_SPARK, 8);
+      b.numbers.push({ x: def.x + (b.rng.next() * 24 - 12), y: def.y - def.char.body.h - 14, v: dmg, t: 42, c: def.team === 'party' ? PARTY_HURT : IRON_SPARK });
+      b.sfx.play('block');
+      if (def.hp <= 0 && def.team === 'enemy' && !def.dying) defeat(b, def);
+      return;
+    }
+    def.iron = 0;
+    if (seen) b.note('Stance broken');
+  }
+
   let stun = m.stun;
   if (def.st === 'move') {
     b.note('Counter hit');
@@ -68,10 +95,12 @@ export function strike(
   }
   if (def.st !== 'hit') def.juggle = 0;
   def.juggle++;
-  if (!(def.char as EnemyDef).dummy) def.hp = Math.max(0, def.hp - dmg);
-  def.hurtBy.push({ uid: att.uid, dmg, f: b.frame });
-  while (def.hurtBy.length && b.frame - def.hurtBy[0].f > AGGRO_WINDOW) def.hurtBy.shift();
-  if (!b.isTraining && att.team === 'party' && m.tier === 0) att.tp = Math.min(att.char.stats.tp, att.tp + att.char.tpOnHit);
+  const ed = def.char as EnemyDef;
+  if (!ed.dummy) {
+    const d = ed.decay ?? HITSTUN_DECAY;
+    stun = Math.max(1, Math.round(stun * Math.max(d.min, 1 - Math.max(0, def.juggle - d.from) * d.per)));
+  }
+  hurt(b, att, def, m, dmg);
 
   def.st = 'hit';
   def.mv = null;
@@ -118,4 +147,12 @@ function defeat(b: Battle, def: Fighter): void {
   if (!b.isTraining)
     for (const p of b.fighters)
       if (p.team === 'party') p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
+}
+
+/** HP loss, the aggro log and TP gain for a hit that landed (staggering or not). */
+function hurt(b: Battle, att: Fighter, def: Fighter, m: Move, dmg: number): void {
+  if (!(def.char as EnemyDef).dummy) def.hp = Math.max(0, def.hp - dmg);
+  def.hurtBy.push({ uid: att.uid, dmg, f: b.frame });
+  while (def.hurtBy.length && b.frame - def.hurtBy[0].f > AGGRO_WINDOW) def.hurtBy.shift();
+  if (!b.isTraining && att.team === 'party' && m.tier === 0) att.tp = Math.min(att.char.stats.tp, att.tp + att.char.tpOnHit);
 }
