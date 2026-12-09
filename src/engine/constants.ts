@@ -76,5 +76,7 @@ export const PARTY_KO_ALPHA = 0.55;
 
 /** Holding the target button this long (ms, real time) pauses the battle to pick a target; a shorter tap cycles it. */
 export const TARGET_HOLD_MS = 220;
-/** Semi-auto: frames a press keeps running toward a target out of reach before giving up. */
-export const SEMI_APPROACH_FRAMES = 60;
+/** Semi-auto: frames a press keeps running toward a target out of reach before giving up (a target that runs away). */
+export const SEMI_APPROACH_FRAMES = 180;
+/** Semi-auto fires this far inside a move's estimated reach, so it doesn't whiff at the very edge. */
+export const SEMI_REACH_MARGIN = 24;

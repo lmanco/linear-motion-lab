@@ -2,7 +2,7 @@ import { pick } from '../battle/actions';
 import type { Battle } from '../battle/battle';
 import type { Fighter } from '../battle/fighter';
 import { reachOf } from '../data/moves';
-import { BACKSTEP_JUMP_GRACE, SEMI_APPROACH_FRAMES } from '../engine/constants';
+import { BACKSTEP_JUMP_GRACE, BODY_GAP, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../engine/constants';
 import type { Btn, Input } from '../engine/input';
 import type { ActionKind, Aim, ControlMode } from '../engine/types';
 import type { Controller } from './intent';
@@ -95,11 +95,12 @@ export class HumanController implements Controller {
     f.intent.guard = false;
   }
 
+  /** Close enough to fire: a margin inside the move's reach (but never closer than bodies can stand). */
   private inReach(b: Battle, f: Fighter, act: ActionKind, dir: Aim): boolean {
     const t = b.targetOf(f);
     const id = pick(f, act, dir);
     if (!t || !id) return true;
-    return Math.abs(t.x - f.x) <= reachOf(b.moves[id]);
+    return Math.abs(t.x - f.x) <= Math.max(BODY_GAP + 4, reachOf(b.moves[id]) - SEMI_REACH_MARGIN);
   }
 
   private jump(b: Battle, f: Fighter): void {

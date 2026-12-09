@@ -772,8 +772,10 @@ Asked for before M5. Semi-auto from 3.6 for the controlled character, set per
 character in the lab panel (Control: Manual / Semi-auto, saved in the
 browser); auto waits for party AI. Attack, arte and arcane presses face the
 target (side slots too); from neutral on the ground, a press out of the move's
-`reachOf` runs toward the target and fires on arrival, giving up after
-`SEMI_APPROACH_FRAMES` (60) or when you press a direction, guard or jump.
+`reachOf` runs toward the target and fires once it's `SEMI_REACH_MARGIN`
+(24 px) inside that reach, giving up after `SEMI_APPROACH_FRAMES` (180) or when
+you press a direction, guard or jump. (The first cut gave up after 60 frames
+and fired at the edge of reach, so it often stopped short.)
 Chains and cancels are unchanged. Target picking: tap to cycle, hold to pause
 and pick with left / right (3.2). M6 keeps the archer and auto mode.
 
