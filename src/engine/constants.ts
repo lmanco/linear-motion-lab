@@ -63,3 +63,13 @@ export const COUNTER_STUN = 1.3;
  * defender can guard or hit back through. The training dummy is exempt.
  */
 export const HITSTUN_DECAY = { from: 5, per: 0.08, min: 0.35 };
+
+/** Battle intro: frames before the fight starts, of which the first INTRO_WALK_FRAMES walk everyone INTRO_WALK px in. */
+export const INTRO_FRAMES = 50;
+export const INTRO_WALK_FRAMES = 45;
+export const INTRO_WALK = 150;
+/** Victory or defeat: simulated frames of the slow-motion beat (played at half speed) before the results. */
+export const OUTCOME_BEAT = 70;
+/** Opacity of a KO'd party member lying on the floor. */
+export const PARTY_KO_ALPHA = 0.55;
+

@@ -14,7 +14,7 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - An eight-frame input buffer, hitstop scaled to damage, screen shake, launchers and juggles with gravity that grows with combo length, knockdowns
 - Guard, and a backstep with invulnerable frames
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
-- Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; victory when all are down
+- Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; party KO, and a small end-of-battle panel (won or lost, time, max combo) with retry
 - Enemies can fight back: hitstun shrinks over a long combo (from the 5th hit), opening gaps they guard or hit back through, and heavy enemy moves have ironstance (they absorb hits until the damage breaks the stance; a steel outline shows it)
 - Hitstop per fighter: only the attacker and defender freeze, except for arcane artes
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
@@ -69,7 +69,9 @@ src/
   engine/input.ts      keyboard, gamepad and touch input, bindings
   engine/audio.ts      synthesized sound effects
   render/renderer.ts   all canvas drawing (swap this for sprites later)
+  battle/results.ts    end-of-battle totals
   ui/panel.ts          readout, controls, lab settings and the move table
+  ui/results.ts        the end-of-battle panel over the arena
   main.ts              wiring and the fixed 60 fps loop
 ```
 

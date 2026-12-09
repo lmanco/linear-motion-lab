@@ -751,6 +751,19 @@ would cut combo potential.
 
 **Check:** a full fight from intro to results both ways (win and lose).
 
+**Shipped, trimmed to lab scope:** the engine side is in, the game
+presentation isn't. A battle has phases: a short walk-in (50 frames, no input,
+no banner), the fight, then a 70-frame half-speed beat when a side has nobody
+standing (moves in progress finish, nothing new starts), then a small panel
+over the arena: won or lost, time, max combo, and Retry. Party members at 0 HP
+are KO'd and stay down; a solo KO is a loss. In training party HP stops at 1.
+HUD: HP and TP numbers and a KO tag. HP/TP regen rules and TP gain were
+already in from M3.
+
+Left out until there's game design around them: the mode select screen (the
+Training / Battle links stay), the grade and score, par times, and the fuller
+results (damage dealt and taken, KO counts).
+
 ### M5. A second party member, party AI, switching
 
 - Pell's character file (proves "new character = data").

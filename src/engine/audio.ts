@@ -1,4 +1,4 @@
-export type Sound = 'swing' | 'hit' | 'block' | 'arte' | 'arcane' | 'land' | 'nope' | 'target';
+export type Sound = 'swing' | 'hit' | 'block' | 'arte' | 'arcane' | 'land' | 'nope' | 'target' | 'victory' | 'defeat';
 
 /** Every sound is synthesized with Web Audio, so there are no audio files to ship. */
 export class Sfx {
@@ -31,6 +31,8 @@ export class Sfx {
         case 'arcane': this.tone(t, 0.55, 220, 990, 0.07, 'sawtooth'); this.noise(t, 0.45, 500, 0.18, 0.6); break;
         case 'land': this.noise(t, 0.06, 260, 0.15, 1); break;
         case 'target': this.tone(t, 0.05, 1300, 1500, 0.04, 'triangle'); break;
+        case 'victory': [523, 659, 784, 1047].forEach((hz, i) => this.tone(t + i * 0.11, 0.3, hz, hz, 0.06, 'triangle')); break;
+        case 'defeat': this.tone(t, 0.9, 330, 110, 0.08, 'sawtooth'); this.noise(t, 0.5, 300, 0.2, 0.7); break;
         case 'nope': this.tone(t, 0.12, 220, 160, 0.05, 'square'); break;
       }
     } catch {

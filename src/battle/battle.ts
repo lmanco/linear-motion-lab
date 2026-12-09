@@ -2,18 +2,20 @@ import type { CharacterDef, EnemyDef } from '../data/defs';
 import { phaseOf, type MoveTable } from '../data/moves';
 import type { Sfx } from '../engine/audio';
 import {
-  BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, STAGE_MARGIN, TRAINING_TP_REGEN,
+  BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, INTRO_FRAMES, INTRO_WALK, INTRO_WALK_FRAMES,
+  OUTCOME_BEAT, STAGE_MARGIN, TRAINING_TP_REGEN,
 } from '../engine/constants';
 import { hurtbox, overlaps, projectileBox } from '../engine/geometry';
 import { Rng } from '../engine/rng';
 import type {
   ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, TrainingSettings,
 } from '../engine/types';
-import type { Controller } from '../control/intent';
+import { idleIntent, type Controller } from '../control/intent';
 import { tryAct } from './actions';
 import { alive, createFighter, type Fighter } from './fighter';
 import { strike } from './hits';
 import { applyHits, findHits, stepFighter, type PendingHit } from './motion';
+import { emptyStats, type BattleStats } from './results';
 
 const METER_LENGTH = 120;
 
@@ -25,6 +27,13 @@ export interface BattleSetup {
   /** Stage edges in arena pixels. */
   stage: { l: number; r: number };
 }
+
+/**
+ * intro: everyone walks in, no input. fight: play. victory / defeat: a
+ * slow-motion beat with no new actions. results: the fight is over.
+ * Training is always 'fight'.
+ */
+export type Phase = 'intro' | 'fight' | 'victory' | 'defeat' | 'results';
 
 /** Hands out a controller for each fighter when the battle (re)starts. */
 export type ControllerFactory = (f: Fighter, b: Battle) => Controller;
@@ -39,8 +48,15 @@ export class Battle {
   frame = 0;
   /** Battle-wide hitstop frames left (arcane hits): everything freezes. Other hits freeze only the fighters involved (Fighter.stop). */
   stop = 0;
-  /** Set once every enemy is defeated (training never ends). */
-  outcome: 'win' | null = null;
+  phase: Phase = 'fight';
+  /** Frames left in the intro or the victory / defeat beat. */
+  phaseT = 0;
+  /** Totals for the results screen. */
+  stats: BattleStats = emptyStats();
+  /** Where each fighter walks to during the intro. */
+  private home = new Map<number, number>();
+  /** Alternates during the slow-motion beat: odd calls are skipped. */
+  private slowTick = 0;
   shake = 0;
   /** Arcane camera zoom frames left, and who it zooms on. */
   zoom = 0;
@@ -86,8 +102,79 @@ export class Battle {
     this.zoom = 0;
     this.zoomOn = null;
     this.rng = new Rng(1);
-    this.outcome = null;
     this.frame = 0;
+    this.message = null;
+    this.won = null;
+    this.stats = emptyStats();
+    this.home.clear();
+    this.slowTick = 0;
+    if (this.isTraining) {
+      this.phase = 'fight';
+      this.phaseT = 0;
+    } else {
+      // Start off to the sides and walk in.
+      this.phase = 'intro';
+      this.phaseT = INTRO_FRAMES;
+      for (const f of this.fighters) {
+        this.home.set(f.uid, f.x);
+        f.x += f.team === 'party' ? -INTRO_WALK : INTRO_WALK;
+      }
+    }
+  }
+
+  /** Who won, once the fight is decided (null while it's on, and in training). */
+  won: boolean | null = null;
+
+  /** The fight is on: controllers think and buffered presses act. */
+  get acting(): boolean {
+    return this.phase === 'fight';
+  }
+
+  private setPhase(p: Phase, frames = 0): void {
+    this.phase = p;
+    this.phaseT = frames;
+    if (p === 'fight') return;
+    // Nobody starts anything new from here: moves already going play out.
+    for (const f of this.fighters) {
+      f.intent = idleIntent();
+      f.buffer = null;
+    }
+    if (p === 'results') this.endCombo();
+  }
+
+  /** Ends the fight once a side has nobody left standing. */
+  private checkOutcome(): void {
+    if (this.isTraining || this.phase !== 'fight') return;
+    if (!this.fighters.some((f) => f.team === 'enemy' && alive(f))) {
+      this.won = true;
+      this.setPhase('victory', OUTCOME_BEAT);
+      this.sfx.play('victory');
+    } else if (!this.fighters.some((f) => f.team === 'party' && alive(f))) {
+      this.won = false;
+      this.setPhase('defeat', OUTCOME_BEAT);
+      this.sfx.play('defeat');
+    }
+  }
+
+  /** Counts down the intro and the outcome beat. */
+  private tickPhase(): void {
+    if (this.phaseT <= 0 || --this.phaseT > 0) return;
+    if (this.phase === 'intro') {
+      this.setPhase('fight');
+    } else if (this.phase === 'victory' || this.phase === 'defeat') {
+      this.setPhase('results');
+    }
+  }
+
+  /** The intro walk: everyone steps toward their starting spot at the same pace. */
+  private stepIntro(): void {
+    const pace = INTRO_WALK / INTRO_WALK_FRAMES;
+    for (const f of this.fighters) {
+      const d = (this.home.get(f.uid) ?? f.x) - f.x;
+      const step = Math.sign(d) * Math.min(Math.abs(d), pace);
+      f.x += step;
+      f.vx = step;
+    }
   }
 
   get stage(): { l: number; r: number } {
@@ -159,6 +246,8 @@ export class Battle {
     if (this.combo.hits > 0) {
       this.lastCombo = { ...this.combo };
       this.best = Math.max(this.best, this.combo.dmg);
+      this.stats.maxHits = Math.max(this.stats.maxHits, this.combo.hits);
+      this.stats.maxDmg = Math.max(this.stats.maxDmg, this.combo.dmg);
       this.comboShow = 100;
     }
     this.combo = { hits: 0, dmg: 0 };
@@ -179,12 +268,26 @@ export class Battle {
   }
 
   update(): void {
+    if (this.phase === 'results') {
+      this.updateEffects();
+      return;
+    }
+    // The victory / defeat beat runs at half speed.
+    if ((this.phase === 'victory' || this.phase === 'defeat') && ++this.slowTick % 2) return;
+    if (this.phase === 'fight' && !this.isTraining) this.stats.frames++;
     if (this.stop > 0) {
       this.stop--;
       this.shake *= 0.9;
       return;
     }
     this.frame++;
+    if (this.phase === 'intro') {
+      this.stepIntro();
+      this.updateEffects();
+      this.tickPhase();
+      if (this.message && --this.message.f <= 0) this.message = null;
+      return;
+    }
     // Fighters in their own hitstop sit this frame out (their buffered presses wait with them).
     const active = this.fighters.filter((f) => {
       if (f.stop > 0) {
@@ -194,8 +297,8 @@ export class Battle {
       f.clock++;
       return true;
     });
-    for (const f of active) this.controllers.get(f.uid)?.think(this, f);
-    for (const f of active) {
+    if (this.acting) for (const f of active) this.controllers.get(f.uid)?.think(this, f);
+    if (this.acting) for (const f of active) {
       if (f.buffer && f.clock - f.buffer.t > BUFFER_FRAMES) f.buffer = null;
       if (f.buffer && tryAct(this, f, f.buffer)) f.buffer = null;
     }
@@ -213,11 +316,8 @@ export class Battle {
         if (f.team === 'party' && f.st !== 'move') f.tp = Math.min(f.char.stats.tp, f.tp + TRAINING_TP_REGEN);
     // Defeated enemies fade out, then leave.
     this.fighters = this.fighters.filter((f) => !(f.team === 'enemy' && f.st === 'ko' && f.t <= 0));
-    if (!this.isTraining && !this.outcome && !this.fighters.some((f) => f.team === 'enemy')) {
-      this.outcome = 'win';
-      this.endCombo();
-      this.sfx.play('arcane');
-    }
+    this.checkOutcome();
+    this.tickPhase();
     if (this.zoom > 0) this.zoom--;
     if (this.message && --this.message.f <= 0) this.message = null;
     if (this.comboShow > 0) this.comboShow--;
@@ -257,6 +357,11 @@ export class Battle {
     for (const e of this.fighters) if (e.team === 'enemy') clamp(e);
     for (const p of this.fighters) {
       if (p.team !== 'party') continue;
+      // A KO'd party member lies where it fell; enemies walk over it.
+      if (!alive(p)) {
+        clamp(p);
+        continue;
+      }
       for (const e of this.fighters) {
         if (e.team !== 'enemy' || p.air || e.air || e.st === 'down' || !alive(e)) continue;
         const dx = e.x - p.x;

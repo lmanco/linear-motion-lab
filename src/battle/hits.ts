@@ -4,7 +4,7 @@ import {
 } from '../engine/constants';
 import type { EnemyDef } from '../data/defs';
 import type { Battle } from './battle';
-import type { Fighter } from './fighter';
+import { alive, type Fighter } from './fighter';
 
 const TIER_SPARK = ['#ffffff', '#ffcf5a', '#ff4d7e'];
 const GUARD_SPARK = '#7fd8ff';
@@ -75,7 +75,7 @@ export function strike(
       b.spark(hx, hy, IRON_SPARK, 8);
       b.numbers.push({ x: def.x + (b.rng.next() * 24 - 12), y: def.y - def.char.body.h - 14, v: dmg, t: 42, c: def.team === 'party' ? PARTY_HURT : IRON_SPARK });
       b.sfx.play('block');
-      if (def.hp <= 0 && def.team === 'enemy' && !def.dying) defeat(b, def);
+      if (def.hp <= 0 && !def.dying) defeat(b, def);
       return;
     }
     def.iron = 0;
@@ -124,8 +124,8 @@ export function strike(
     b.dust(def.x);
     b.leftHitstun(def);
   }
-  // Enemies are defeated at 0 HP (party KO comes with revives in M10).
-  if (def.hp <= 0 && def.team === 'enemy' && !def.dying) defeat(b, def);
+  // Defeated at 0 HP: enemies fade out, party members lie KO'd (revives come in M10).
+  if (def.hp <= 0 && !def.dying) defeat(b, def);
 
   hitstop(b, att, def, m.stop ?? Math.min(12, 4 + Math.round(dmg / 20)), m, freeze);
   if (seen || m.tier === 2) b.shake = Math.max(b.shake, m.tier === 2 ? 9 : 3 + dmg / 30);
@@ -137,6 +137,7 @@ export function strike(
 
 /** HP ran out: knocked into the air, then KO once it lands and gets up no more. */
 function defeat(b: Battle, def: Fighter): void {
+  def.iron = 0;
   def.dying = true;
   if (def.st !== 'down') {
     def.st = 'hit';
@@ -144,14 +145,16 @@ function defeat(b: Battle, def: Fighter): void {
     def.vy = Math.min(def.vy, -6);
   }
   b.retarget(def);
+  if (def.team === 'party') return;
   if (!b.isTraining)
     for (const p of b.fighters)
-      if (p.team === 'party') p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
+      if (p.team === 'party' && alive(p)) p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
 }
 
 /** HP loss, the aggro log and TP gain for a hit that landed (staggering or not). */
 function hurt(b: Battle, att: Fighter, def: Fighter, m: Move, dmg: number): void {
-  if (!(def.char as EnemyDef).dummy) def.hp = Math.max(0, def.hp - dmg);
+  // The dummy never loses HP, and nobody in the party is KO'd in the training room.
+  if (!(def.char as EnemyDef).dummy) def.hp = Math.max(b.isTraining && def.team === 'party' ? 1 : 0, def.hp - dmg);
   def.hurtBy.push({ uid: att.uid, dmg, f: b.frame });
   while (def.hurtBy.length && b.frame - def.hurtBy[0].f > AGGRO_WINDOW) def.hurtBy.shift();
   if (!b.isTraining && att.team === 'party' && m.tier === 0) att.tp = Math.min(att.char.stats.tp, att.tp + att.char.tpOnHit);

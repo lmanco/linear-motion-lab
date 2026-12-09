@@ -16,6 +16,7 @@ import { Input } from './engine/input';
 import type { LabOptions, TrainingSettings } from './engine/types';
 import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
+import { ResultsPanel } from './ui/results';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute() };
@@ -54,6 +55,11 @@ for (const el of document.querySelectorAll<HTMLAnchorElement>('[data-mode]'))
   el.setAttribute('aria-current', String(el.dataset.mode === mode));
 window.addEventListener('hashchange', () => location.reload());
 const renderer = new Renderer(canvas);
+const results = new ResultsPanel(document.getElementById('arena')!, () => {
+  results.hide();
+  game.reset();
+  canvas.focus({ preventScroll: true });
+});
 
 let paused = false;
 let stepOnce = false;
@@ -74,6 +80,7 @@ canvas.addEventListener('pointerdown', () => {
 /** Turns newly pressed buttons into lab commands or buffered battle actions. */
 function handlePresses(): void {
   for (const b of input.poll()) {
+    if (results.press(b)) continue;
     switch (b) {
       case 'pause': setPaused(!paused); break;
       case 'step': if (paused) stepOnce = true; break;
@@ -92,6 +99,9 @@ function frame(now: number): void {
   const dt = Math.min(100, now - last);
   last = now;
   handlePresses();
+  // The results panel opens when the battle ends, and closes if the battle is reset from the lab panel.
+  if (game.phase === 'results' && !results.open) results.show(game.won === true, game.stats);
+  else if (game.phase !== 'results' && results.open) results.hide();
   if (!paused) {
     acc += dt * (opt.slow ? 0.5 : 1);
     let n = 0;

@@ -2,7 +2,7 @@ import type { Battle } from '../battle/battle';
 import { alive, type Fighter } from '../battle/fighter';
 import type { EnemyDef } from '../data/defs';
 import { phaseOf } from '../data/moves';
-import { GROUND_Y, H, KO_FADE, W } from '../engine/constants';
+import { GROUND_Y, H, KO_FADE, PARTY_KO_ALPHA, W } from '../engine/constants';
 import { hitbox, hurtbox, projectileBox } from '../engine/geometry';
 import type { Body, MeterCode } from '../engine/types';
 
@@ -64,7 +64,7 @@ export class Renderer {
     cx.translate(-this.camX, -this.camY);
 
     this.stage(g, sx);
-    for (const f of g.fighters) this.shadow(f, f.char.body.w / BASE_BODY.w, f.st === 'ko' ? f.t / KO_FADE : 1);
+    for (const f of g.fighters) this.shadow(f, f.char.body.w / BASE_BODY.w, koAlpha(f));
     // Enemies behind, then projectiles, then the party, the controlled fighter on top.
     const order = [...g.fighters].sort((a, b) => rank(g, a) - rank(g, b));
     for (const f of order) {
@@ -297,7 +297,7 @@ export class Renderer {
     }
     const ko = f.st === 'ko';
     const down = f.st === 'down' || ko;
-    this.fighter(f, down, look.light, look.dark, lean, ko ? Math.max(0, f.t / KO_FADE) : f.inv > 0 ? 0.5 : 1, kw, kh);
+    this.fighter(f, down, look.light, look.dark, lean, ko ? koAlpha(f) : f.inv > 0 ? 0.5 : 1, kw, kh);
     if (!down) {
       const trailColor = m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : club ? (look.spark ?? '#ffffff') : '#ffffff';
       const trail = ph === 'a' && m ? (m.spin ? 2 : 1) : 0;
@@ -400,6 +400,28 @@ export class Renderer {
     }
   }
 
+  /** Victory or Defeat once the fight is decided. */
+  private banner(g: Battle): void {
+    const cx = this.ctx;
+    let title = '';
+    let color = '#ffcf5a';
+    if (g.phase === 'victory') {
+      title = 'Victory';
+    } else if (g.phase === 'defeat') {
+      title = 'Defeat';
+      color = '#f08a5d';
+    }
+    if (!title) return;
+    cx.save();
+    cx.textAlign = 'center';
+    cx.fillStyle = 'rgba(20,17,27,.6)';
+    cx.fillRect(0, H / 2 - 56, W, 84);
+    cx.font = `700 64px ${FONT}`;
+    cx.fillStyle = color;
+    cx.fillText(title, W / 2, H / 2 + 8);
+    cx.restore();
+  }
+
   private hud(g: Battle): void {
     const cx = this.ctx;
     const p = g.controlled;
@@ -408,18 +430,28 @@ export class Renderer {
     cx.fillStyle = '#eee9f3';
     cx.fillText(p.name, 24, 26);
     cx.font = `600 15px ${FONT}`;
-    const bar = (y: number, label: string, v: number, color: string) => {
+    const bar = (y: number, label: string, v: number, max: number, color: string) => {
+      cx.textAlign = 'left';
       cx.fillStyle = '#a69fb5';
       cx.fillText(label, 24, y + 11);
       cx.fillStyle = '#2a2435';
       this.roundRect(58, y, 220, 12, 6);
       cx.fill();
       cx.fillStyle = color;
-      this.roundRect(58, y, 220 * Math.max(0, v), 12, 6);
+      this.roundRect(58, y, 220 * Math.max(0, v / max), 12, 6);
       cx.fill();
+      cx.fillStyle = '#d8d0e4';
+      cx.fillText(`${Math.floor(v)} / ${max}`, 288, y + 11);
     };
-    bar(36, 'HP', p.hp / p.char.stats.hp, '#64b5ff');
-    bar(56, 'TP', p.tp / p.char.stats.tp, '#ffcf5a');
+    bar(36, 'HP', p.hp, p.char.stats.hp, alive(p) ? '#64b5ff' : '#5a5368');
+    bar(56, 'TP', p.tp, p.char.stats.tp, '#ffcf5a');
+    if (p.st === 'ko') {
+      cx.fillStyle = '#f08a5d';
+      cx.font = `700 18px ${FONT}`;
+      cx.fillText('KO', 34 + cx.measureText(p.name).width + 24, 26);
+      cx.font = `600 15px ${FONT}`;
+    }
+    cx.textAlign = 'left';
 
     // The target's name and HP, top centre (battles only: the dummy can't lose HP).
     const t = g.isTraining ? undefined : g.targetOf(p);
@@ -461,17 +493,7 @@ export class Renderer {
       cx.fillText(g.message.text, W / 2, g.isTraining ? 48 : 68);
       cx.globalAlpha = 1;
     }
-    if (g.outcome === 'win') {
-      cx.textAlign = 'center';
-      cx.fillStyle = 'rgba(20,17,27,.6)';
-      cx.fillRect(0, H / 2 - 56, W, 96);
-      cx.font = `700 64px ${FONT}`;
-      cx.fillStyle = '#ffcf5a';
-      cx.fillText('Victory', W / 2, H / 2 + 8);
-      cx.font = `600 16px ${FONT}`;
-      cx.fillStyle = '#d8d0e4';
-      cx.fillText('Reset to fight again', W / 2, H / 2 + 32);
-    }
+    this.banner(g);
     cx.textAlign = 'left';
     cx.font = `600 14px ${FONT}`;
     cx.fillStyle = '#a69fb5';
@@ -482,6 +504,10 @@ export class Renderer {
     });
   }
 }
+
+/** Defeated enemies fade out; KO'd party members stay, dimmed. */
+const koAlpha = (f: Fighter): number =>
+  f.st !== 'ko' ? 1 : f.team === 'party' ? PARTY_KO_ALPHA : Math.max(0, f.t / KO_FADE);
 
 /** Draw order inside a team: the controlled fighter last, so on top. */
 const rank = (g: Battle, f: Fighter): number => (f === g.controlled ? 1 : 0);
