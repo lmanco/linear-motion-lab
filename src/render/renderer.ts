@@ -38,7 +38,8 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  draw(g: Battle): void {
+  /** letterOf gives each party member's control-mode letter for its HUD panel. */
+  draw(g: Battle, letterOf: (f: Fighter) => string = () => ''): void {
     const cx = this.ctx;
     // Follow the controlled fighter on stages wider than the screen.
     const lo = g.stage.l - CAM_EDGE;
@@ -80,7 +81,7 @@ export class Renderer {
     if (g.opt.box) this.drawBoxes(g);
     cx.restore();
 
-    this.hud(g);
+    this.hud(g, letterOf);
   }
 
   private stage(g: Battle, sx: number): void {
@@ -236,6 +237,56 @@ export class Renderer {
     }
   }
 
+  /** A fist look: the lead fist punches out along the move's angle (`sw[0]`) during active frames. */
+  private fist(f: Fighter, kw: number, kh: number, trailColor: string, active: boolean): void {
+    const cx = this.ctx;
+    const m = f.st === 'move' ? f.mv : null;
+    const reach = f.char.look.reach;
+    let a = 0.5;
+    let ext = 0.35;
+    if (m) {
+      a = m.sw?.[0] ?? 0;
+      ext = f.mf <= m.s ? 0.1 : f.mf <= m.s + m.a ? 1 : Math.max(0.35, 1 - (f.mf - m.s - m.a) / m.r);
+    } else if (f.st === 'guard' || f.st === 'blk') {
+      a = -1.3;
+      ext = 0.5;
+    } else if (f.st === 'hit') {
+      a = 1.2;
+    }
+    const hx = f.x + f.face * 10 * kw;
+    const hy = f.y - 52 * kh;
+    const len = reach + 26 * ext * kw;
+    const x = hx + Math.cos(a) * len * ext * f.face;
+    const y = hy + Math.sin(a) * len * ext;
+    cx.save();
+    if (active) {
+      cx.strokeStyle = trailColor;
+      cx.globalAlpha = 0.45;
+      cx.lineWidth = 12;
+      cx.lineCap = 'round';
+      cx.beginPath();
+      cx.moveTo(hx, hy);
+      cx.lineTo(x, y);
+      cx.stroke();
+      cx.globalAlpha = 1;
+    }
+    // The arm, then the fist.
+    cx.strokeStyle = f.char.look.dark;
+    cx.lineWidth = 7 * kw;
+    cx.lineCap = 'round';
+    cx.beginPath();
+    cx.moveTo(hx, hy);
+    cx.lineTo(x, y);
+    cx.stroke();
+    cx.fillStyle = f.char.look.blade;
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.arc(x, y, 8 * kw, 0, Math.PI * 2);
+    cx.fill();
+    cx.stroke();
+    cx.restore();
+  }
+
   /** Weapon angle for a sword look, from the move's swing arc. */
   private swordAngle(f: Fighter): number {
     const m = f.mv;
@@ -298,7 +349,9 @@ export class Renderer {
     const ko = f.st === 'ko';
     const down = f.st === 'down' || ko;
     this.fighter(f, down, look.light, look.dark, lean, ko ? koAlpha(f) : f.inv > 0 ? 0.5 : 1, kw, kh);
-    if (!down) {
+    if (!down && look.weapon === 'fist') {
+      this.fist(f, kw, kh, m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : '#ffffff', ph === 'a');
+    } else if (!down) {
       const trailColor = m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : club ? (look.spark ?? '#ffffff') : '#ffffff';
       const trail = ph === 'a' && m ? (m.spin ? 2 : 1) : 0;
       const a = club ? this.clubAngle(f) : this.swordAngle(f);
@@ -445,6 +498,54 @@ export class Renderer {
     }
   }
 
+  /**
+   * One panel per party member along the bottom: name, control-mode letter,
+   * HP and TP. The one you control is outlined; a KO'd one is greyed.
+   */
+  private partyPanels(g: Battle, letterOf: (f: Fighter) => string): void {
+    const cx = this.ctx;
+    const party = g.fighters.filter((f) => f.team === 'party');
+    const w = 200;
+    const y = GROUND_Y + 14;
+    party.forEach((p, i) => {
+      const x = 24 + i * (w + 10);
+      const ko = !alive(p);
+      cx.save();
+      cx.globalAlpha = ko ? 0.55 : 1;
+      cx.fillStyle = 'rgba(20,17,27,.85)';
+      this.roundRect(x, y, w, 46, 8);
+      cx.fill();
+      if (p === g.controlled) {
+        cx.strokeStyle = '#ffcf5a';
+        cx.lineWidth = 2;
+        cx.stroke();
+      }
+      cx.textAlign = 'left';
+      cx.font = `700 15px ${FONT}`;
+      cx.fillStyle = '#eee9f3';
+      cx.fillText(p.name, x + 10, y + 16);
+      cx.textAlign = 'right';
+      cx.font = `600 12px ${FONT}`;
+      cx.fillStyle = ko ? '#f08a5d' : '#a69fb5';
+      cx.fillText(ko ? 'KO' : letterOf(p), x + w - 10, y + 15);
+      const bar = (by: number, h: number, v: number, max: number, color: string) => {
+        cx.fillStyle = '#2a2435';
+        this.roundRect(x + 10, by, w - 72, h, h / 2);
+        cx.fill();
+        cx.fillStyle = color;
+        this.roundRect(x + 10, by, (w - 72) * Math.max(0, v / max), h, h / 2);
+        cx.fill();
+        cx.textAlign = 'right';
+        cx.font = `600 11px ${FONT}`;
+        cx.fillStyle = '#d8d0e4';
+        cx.fillText(String(Math.floor(v)), x + w - 10, by + h);
+      };
+      bar(y + 23, 7, p.hp, p.char.stats.hp, ko ? '#5a5368' : '#64b5ff');
+      bar(y + 35, 5, p.tp, p.char.stats.tp, '#ffcf5a');
+      cx.restore();
+    });
+  }
+
   /** Victory or Defeat once the fight is decided. */
   private banner(g: Battle): void {
     const cx = this.ctx;
@@ -467,39 +568,12 @@ export class Renderer {
     cx.restore();
   }
 
-  private hud(g: Battle): void {
+  private hud(g: Battle, letterOf: (f: Fighter) => string): void {
     const cx = this.ctx;
-    const p = g.controlled;
-    cx.textAlign = 'left';
-    cx.font = `700 18px ${FONT}`;
-    cx.fillStyle = '#eee9f3';
-    cx.fillText(p.name, 24, 26);
-    cx.font = `600 15px ${FONT}`;
-    const bar = (y: number, label: string, v: number, max: number, color: string) => {
-      cx.textAlign = 'left';
-      cx.fillStyle = '#a69fb5';
-      cx.fillText(label, 24, y + 11);
-      cx.fillStyle = '#2a2435';
-      this.roundRect(58, y, 220, 12, 6);
-      cx.fill();
-      cx.fillStyle = color;
-      this.roundRect(58, y, 220 * Math.max(0, v / max), 12, 6);
-      cx.fill();
-      cx.fillStyle = '#d8d0e4';
-      cx.fillText(`${Math.floor(v)} / ${max}`, 288, y + 11);
-    };
-    bar(36, 'HP', p.hp, p.char.stats.hp, alive(p) ? '#64b5ff' : '#5a5368');
-    bar(56, 'TP', p.tp, p.char.stats.tp, '#ffcf5a');
-    if (p.st === 'ko') {
-      cx.fillStyle = '#f08a5d';
-      cx.font = `700 18px ${FONT}`;
-      cx.fillText('KO', 34 + cx.measureText(p.name).width + 24, 26);
-      cx.font = `600 15px ${FONT}`;
-    }
-    cx.textAlign = 'left';
+    this.partyPanels(g, letterOf);
 
     // The target's name and HP, top centre (battles only: the dummy can't lose HP).
-    const t = g.isTraining ? undefined : g.targetOf(p);
+    const t = g.isTraining ? undefined : g.targetOf(g.controlled);
     if (t) {
       cx.textAlign = 'center';
       cx.font = `700 16px ${FONT}`;

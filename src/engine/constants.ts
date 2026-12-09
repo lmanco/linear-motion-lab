@@ -80,3 +80,22 @@ export const TARGET_HOLD_MS = 220;
 export const SEMI_APPROACH_FRAMES = 180;
 /** Semi-auto fires this far inside a move's estimated reach, so it doesn't whiff at the very edge. */
 export const SEMI_REACH_MARGIN = 24;
+
+/**
+ * Party AI, aggressive strategy: reaction before guarding (frames), guard
+ * chance per attack seen, rest between combos (frames), base presses per
+ * combo, chance to cancel into an arte (picked from arteDirs) and then the
+ * arcane, and how far inside its base attack's reach it closes in.
+ */
+export const PARTY_AI = {
+  reaction: 14,
+  guardChance: 0.15,
+  rest: [20, 45] as [number, number],
+  chain: [2, 4] as [number, number],
+  arteChance: 0.85,
+  arcaneChance: 0.5,
+  arteDirs: ['n', 'down', 'side'] as ('n' | 'up' | 'down' | 'side')[],
+  reachMargin: 16,
+};
+/** Battle starting spots: each party member after the first stands this far behind the one before. */
+export const PARTY_SPACING = 70;

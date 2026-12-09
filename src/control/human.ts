@@ -103,6 +103,11 @@ export class HumanController implements Controller {
     return Math.abs(t.x - f.x) <= Math.max(BODY_GAP + 4, reachOf(b.moves[id]) - SEMI_REACH_MARGIN);
   }
 
+  attach(): void {
+    this.approach = null;
+    this.pendingBack = 0;
+  }
+
   private jump(b: Battle, f: Fighter): void {
     this.pendingBack = 0;
     this.sinceJump = 0;

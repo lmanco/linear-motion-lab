@@ -135,3 +135,23 @@ export function saveControl(c: Record<string, ControlMode>): void {
     /* ignore */
   }
 }
+
+const TRAINEE_KEY = 'lml-trainee';
+
+/** Which party slot trains in the training room. */
+export function loadTrainee(): number {
+  try {
+    const n = Number(localStorage.getItem(TRAINEE_KEY));
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveTrainee(i: number): void {
+  try {
+    localStorage.setItem(TRAINEE_KEY, String(i));
+  } catch {
+    /* ignore */
+  }
+}

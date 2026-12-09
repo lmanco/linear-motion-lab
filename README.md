@@ -16,6 +16,7 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
 - Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; party KO, and a small end-of-battle panel (won or lost, time, max combo) with retry
 - Enemies can fight back: hitstun shrinks over a long combo (from the 5th hit), opening gaps they guard or hit back through, and heavy enemy moves have ironstance (they absorb hits until the damage breaks the stance; a steel outline shows it)
+- A party of two: Aldren (sword) and Pell (brawler, fast fists, more TP per hit). The one you don't control fights on its own (chains, cancels into artes and arcanes, follows your target); switch any time, even mid-combo
 - Semi-auto control (set in Lab settings): attack, arte and arcane presses face the target and run to it when it's out of reach
 - Hitstop per fighter: only the attacker and defender freeze, except for arcane artes
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
@@ -35,6 +36,7 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Jump (add a side for forward or back) | L + W | □ + up |
 | Target: tap for the next one; hold to pause and pick with left / right | Space | R1 |
 | Pause / step / reset | P / O / R | Options pauses |
+| Switch character (in training: who you train with) | Tab | L1 |
 | Mute (also the Sound button above the arena) | M | |
 | Hitboxes | H | |
 
@@ -65,7 +67,7 @@ src/
   battle/actions.ts    input buffer, move slots, cancel rules
   battle/motion.ts     fighter states, physics, move frames, the hit pass
   battle/hits.ts       guard, counter hits, damage, knockback
-  control/             controllers: human input, enemy AI, the dummy
+  control/             controllers: human input, party AI, enemy AI, the dummy
   engine/constants.ts  physics, buffer, cancel and dummy tuning
   engine/input.ts      keyboard, gamepad and touch input, bindings
   engine/audio.ts      synthesized sound effects

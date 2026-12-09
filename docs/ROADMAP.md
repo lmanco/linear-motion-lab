@@ -791,6 +791,20 @@ and pick with left / right (3.2). M6 keeps the archer and auto mode.
 **Check:** Aldren and Pell beat an encounter with you switching mid-combo; the
 AI ally chains and cancels through the same rules as you.
 
+**Shipped:** Pell (`brawler`) is one data file plus a `fist` look in the
+renderer: 4-hit jab chain, uppercut, low kick, dashing punch, Palm Burst,
+Rising Knee, Sweep Kick, Dash Elbow, Drop Knee (air), Thousand Sparrows. Party
+AI (`control/ai/party.ts`, tunables in `PARTY_AI`): follows the leader's
+target, closes to its base reach, chains 2–4 base hits, cancels into an arte
+(85 %) and the arcane (50 %) when it has the TP, rests 20–45 frames, guards
+15 % of attacks it sees. Switch is Tab / L1; the one you leave gets party AI
+at once, and when your character is KO'd control moves on by itself. In
+training, switch changes who you train with (saved). HUD: a panel per party
+member along the bottom (name, Manual / Semi / AI, HP, TP, outline on the one
+you control, greyed when KO'd); the old top-left bars are gone. The move table
+has a character picker and follows switches. Pell is teal so he doesn't read
+as the clay dummy.
+
 ### M6. Archer and control modes
 
 - The archer's file, with the extended projectiles (angle, pierce, volleys).

@@ -42,7 +42,7 @@ export interface Motion {
   weight: number;
 }
 
-export type Weapon = 'sword' | 'club';
+export type Weapon = 'sword' | 'club' | 'fist';
 
 export interface Look {
   /** Body gradient. */

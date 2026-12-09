@@ -24,7 +24,7 @@
 </section>
 <section class="card"><h2>Controls</h2>
 <table class="binds"><thead><tr><th>Action</th><th colspan="2">Keyboard</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
-<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes work from neutral too. In a battle, tap target for the next enemy, or hold it to pause and pick one with left and right. Semi-auto control (Lab settings) turns your attacks toward the target and runs you to it.</p>
+<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes work from neutral too. In a battle, tap target for the next enemy, or hold it to pause and pick one with left and right. Semi-auto control (Lab settings) turns your attacks toward the target and runs you to it. Switch character changes who you control in a battle, and who you train with here.</p>
 <div class="row"><button id="bBinds">Reset controls</button></div>
 </section>
 <section class="card"><h2>Lab settings</h2>
@@ -42,15 +42,15 @@
 <p class="padst" id="padSt">No gamepad yet. Connect one and press any button.</p>
 <p class="note" id="padWarn" hidden>This pad doesn't use the standard mapping, so buttons may be in odd places. Rebind them in Controls.</p>
 <dl class="ro"><dt>Held</dt><dd id="padHeld">—</dd><dt>Stick</dt><dd id="padAxes">—</dd></dl>
-<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard (□ + up jumps), R1 target (tap: next, hold: pick), Options pause. Any standard pad works with the same button positions.</p>
+<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard (□ + up jumps), R1 target (tap: next, hold: pick), L1 switch character, Options pause. Any standard pad works with the same button positions.</p>
 </section>
 </div>
 
-<section class="card sheet"><div class="shd"><h2>Move data</h2><button id="bData">Reset to defaults</button></div>
+<section class="card sheet"><div class="shd"><h2>Move data</h2><div class="row"><label for="oChar">Character</label><select id="oChar"></select><button id="bData">Reset to defaults</button></div></div>
 <p class="note">Frames at 60 per second. Edits apply on the next swing and are kept in this browser. Hitstop scales with damage; air juggles get heavier as the combo grows.</p>
 <div class="scroll"><table><thead><tr><th>Move</th><th>Input</th><th>Tier</th><th>Startup</th><th>Active</th><th>Recovery</th><th>Damage</th><th>Hitstun</th><th>TP</th></tr></thead><tbody id="tb"></tbody></table></div>
 </section>
-<p class="note">Not here yet: Free Run off the line, party members, menus and items. <a href="https://github.com/lmanco/linear-motion-lab">Source on GitHub</a>.</p>
+<p class="note">Not here yet: Free Run off the line, the third and fourth party members, menus and items. <a href="https://github.com/lmanco/linear-motion-lab">Source on GitHub</a>.</p>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

@@ -95,7 +95,7 @@ export class Battle {
     this.controlled = this.fighters[0];
     for (const f of this.fighters) f.target = this.nearestOpponent(f)?.uid ?? null;
     this.controllers.clear();
-    for (const f of this.fighters) this.controllers.set(f.uid, this.makeController(f, this));
+    for (const f of this.fighters) this.assign(f);
     this.projectiles.length = 0;
     this.particles.length = 0;
     this.numbers.length = 0;
@@ -211,6 +211,35 @@ export class Battle {
   /** Everyone aiming at a defeated fighter picks the nearest opponent instead. */
   retarget(gone: Fighter): void {
     for (const f of this.fighters) if (f.target === gone.uid) f.target = this.nearestOpponent(f)?.uid ?? null;
+  }
+
+  /** Gives f the controller the factory picks for it now (human for the controlled fighter, AI otherwise). */
+  private assign(f: Fighter): void {
+    const c = this.makeController(f, this);
+    c.attach?.();
+    this.controllers.set(f.uid, c);
+  }
+
+  /**
+   * Hands control to the next living party member after the current one (or
+   * to \`to\`). The one you leave goes to AI right away; the camera and frame
+   * meter follow the new one. Returns false if nobody else can take over.
+   */
+  switchControl(to?: Fighter): boolean {
+    const party = this.fighters.filter((f) => f.team === 'party');
+    const i = party.indexOf(this.controlled);
+    const next = to ?? [...party.slice(i + 1), ...party.slice(0, i)].find(alive);
+    if (!next || next === this.controlled || !alive(next)) return false;
+    const old = this.controlled;
+    this.controlled = next;
+    for (const f of [old, next]) {
+      f.buffer = null;
+      f.intent = idleIntent();
+      this.assign(f);
+    }
+    this.meter.length = 0;
+    this.sfx.play('target');
+    return true;
   }
 
   /** Moves f's target to the next opponent to the right (step 1) or left (-1), wrapping around. */

@@ -3,7 +3,7 @@ import type { Aim } from './types';
 /** Logical buttons. Keys and gamepad buttons are bound to these, never read directly. */
 export type Btn =
   | 'left' | 'right' | 'up' | 'down'
-  | 'atk' | 'arte' | 'arc' | 'guard' | 'target'
+  | 'atk' | 'arte' | 'arc' | 'guard' | 'target' | 'switch'
   | 'pause' | 'step' | 'reset' | 'boxes' | 'mute';
 
 export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
@@ -16,6 +16,7 @@ export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
   { id: 'arc', label: 'Arcane arte' },
   { id: 'guard', label: 'Guard (+ up: jump)' },
   { id: 'target', label: 'Target (tap: next; hold: pick with ← →)' },
+  { id: 'switch', label: 'Switch character' },
   { id: 'pause', label: 'Pause', lab: true },
   { id: 'step', label: 'Frame step', lab: true },
   { id: 'reset', label: 'Reset', lab: true },
@@ -55,12 +56,12 @@ export const keyName = (code: string): string =>
 export const defaultBindings = (): Bindings => ({
   keys: {
     left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'],
-    atk: ['KeyJ', ''], arte: ['KeyK', ''], arc: ['KeyU', ''], guard: ['KeyL', ''], target: ['Space', ''],
+    atk: ['KeyJ', ''], arte: ['KeyK', ''], arc: ['KeyU', ''], guard: ['KeyL', ''], target: ['Space', ''], switch: ['Tab', ''],
     pause: ['KeyP', ''], step: ['KeyO', ''], reset: ['KeyR', ''], boxes: ['KeyH', ''], mute: ['KeyM', ''],
   },
   pad: {
     left: 14, right: 15, up: 12, down: 13,
-    atk: 0, arte: 1, arc: 3, guard: 2, target: 5,
+    atk: 0, arte: 1, arc: 3, guard: 2, target: 5, switch: 4,
     pause: 9, step: -1, reset: -1, boxes: -1, mute: -1,
   },
 });

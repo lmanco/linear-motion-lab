@@ -1,6 +1,7 @@
 import type { Battle } from '../battle/battle';
 import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
-import { ALL_DEFAULT_MOVES } from '../data/roster';
+import { partyConfig } from '../data/party.config';
+import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
 import type { ControlMode, DummyMode, LabOptions } from '../engine/types';
@@ -26,8 +27,12 @@ export class Panel {
     tp: $('rTp'), last: $('rLast'), best: $('rBest'),
   };
   private pad = { st: $('padSt'), held: $('padHeld'), axes: $('padAxes'), warn: $('padWarn') };
+  private ctl = $<HTMLSelectElement>('oCtl');
+  private charPick = $<HTMLSelectElement>('oChar');
+  /** The controlled fighter last time the readout ran, to follow switches. */
+  private shown: string;
 
-  constructor(private g: Battle, private input: Input, hooks: PanelHooks) {
+  constructor(private g: Battle, private input: Input, private hooks: PanelHooks) {
     const opt = g.opt;
     const bind = (id: string, key: keyof LabOptions) => {
       const el = $<HTMLInputElement>(id);
@@ -52,7 +57,7 @@ export class Panel {
       this.refocus();
     });
     this.setMute(opt.mute);
-    const ctl = $<HTMLSelectElement>('oCtl');
+    const ctl = this.ctl;
     ctl.value = hooks.control();
     ctl.addEventListener('change', () => {
       hooks.setControl(ctl.value as ControlMode);
@@ -79,6 +84,12 @@ export class Panel {
       this.renderTable();
     });
     $('tb').addEventListener('input', (e) => this.onEdit(e.target as HTMLInputElement));
+    // The move table shows one character (or enemy) at a time; it starts on, and follows, the one you control.
+    this.charPick.innerHTML = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)]
+      .map((d) => `<option value="${d.id}">${d.id in CHARACTERS ? this.nameOf(d.id) : `${d.name} (enemy)`}</option>`).join('');
+    this.shown = g.controlled.char.id;
+    this.charPick.value = this.shown;
+    this.charPick.addEventListener('change', () => this.renderTable());
     this.renderTable();
 
     $('binds').addEventListener('click', (e) => {
@@ -176,6 +187,13 @@ export class Panel {
   readout(): void {
     const g = this.g;
     const p = g.controlled;
+    if (p.char.id !== this.shown) {
+      // Switched character: the control setting and move table follow.
+      this.shown = p.char.id;
+      this.ctl.value = this.hooks.control();
+      this.charPick.value = p.char.id;
+      this.renderTable();
+    }
     const m = p.st === 'move' ? p.mv : null;
     this.out.move.textContent = m ? m.name : p.air && p.st === 'free' ? 'Airborne' : STATE_NAMES[p.st];
     this.out.frame.textContent = m ? `${p.mf} / ${totalFrames(m)}` : '—';
@@ -204,9 +222,15 @@ export class Panel {
     this.canvas.focus({ preventScroll: true });
   }
 
+  /** A party character's display name, from the party config. */
+  private nameOf(charId: string): string {
+    return partyConfig().find((s) => s.char === charId)?.name ?? CHARACTERS[charId].name;
+  }
+
   private renderTable(): void {
     const t = this.g.moves;
-    $('tb').innerHTML = ALL_DEFAULT_MOVES.map(({ id }) => {
+    const prefix = `${this.charPick.value}.`;
+    $('tb').innerHTML = ALL_DEFAULT_MOVES.filter(({ id }) => id.startsWith(prefix)).map(({ id }) => {
       const m = t[id];
       const cells = EDITABLE.map(
         (k) => `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${m[k]}" aria-label="${m.name} ${k}"></td>`,

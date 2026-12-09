@@ -145,7 +145,11 @@ function defeat(b: Battle, def: Fighter): void {
     def.vy = Math.min(def.vy, -6);
   }
   b.retarget(def);
-  if (def.team === 'party') return;
+  if (def.team === 'party') {
+    // Your character is down: control moves to the next one standing.
+    if (def === b.controlled) b.switchControl();
+    return;
+  }
   if (!b.isTraining)
     for (const p of b.fighters)
       if (p.team === 'party' && alive(p)) p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);

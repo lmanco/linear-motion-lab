@@ -3,15 +3,16 @@ import { Battle, type BattleSetup } from './battle/battle';
 import type { Fighter } from './battle/fighter';
 import { DummyController } from './control/ai/dummy';
 import { EnemyAI } from './control/ai/enemy';
+import { PartyAI } from './control/ai/party';
 import type { Controller } from './control/intent';
 import type { EnemyDef } from './data/defs';
 import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadControl, loadMoves, loadMute, saveControl } from './data/storage';
+import { loadBindings, loadControl, loadMoves, loadMute, loadTrainee, saveControl, saveTrainee } from './data/storage';
 import { Sfx } from './engine/audio';
-import { STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
+import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
 import { Input } from './engine/input';
 import type { LabOptions, TrainingSettings } from './engine/types';
 import { Renderer } from './render/renderer';
@@ -26,20 +27,23 @@ const sfx = new Sfx(() => opt.mute);
 const control = loadControl();
 const human = new HumanController(input, (f) => control[f.char.id] ?? 'manual');
 
-// Training room (default) or a battle (#battle). The party is the first configured member that exists, for now.
+// Training room (default) or a battle (#battle). The party is every configured member whose character exists.
 const mode: 'training' | 'battle' = location.hash === '#battle' ? 'battle' : 'training';
-const lead = partyConfig().find((s) => CHARACTERS[s.char])!;
+const roster = partyConfig().filter((s) => CHARACTERS[s.char]);
 const encounter = ENCOUNTERS[0];
+// Training is one member at a time (the switch button changes who).
+let trainee = Math.min(loadTrainee(), roster.length - 1);
+const trainingParty = () => [{ char: CHARACTERS[roster[trainee].char], name: roster[trainee].name, x: 330 }];
 const setup: BattleSetup =
   mode === 'training'
     ? {
-        party: [{ char: CHARACTERS[lead.char], name: lead.name, x: 330 }],
+        party: trainingParty(),
         enemies: [{ char: ENEMIES.dummy, x: 600 }],
         training: true,
         stage: TRAINING_STAGE,
       }
     : {
-        party: [{ char: CHARACTERS[lead.char], name: lead.name, x: encounter.partyX }],
+        party: roster.map((s, i) => ({ char: CHARACTERS[s.char], name: s.name, x: encounter.partyX - i * PARTY_SPACING })),
         enemies: encounter.enemies.map((e) => ({ char: ENEMIES[e.char], x: e.x })),
         training: false,
         stage: encounter.stage,
@@ -47,9 +51,23 @@ const setup: BattleSetup =
 const dummyAi = new DummyController(training);
 const controllerFor = (f: Fighter, b: Battle): Controller => {
   if (f === b.controlled) return human;
+  if (f.team === 'party') return new PartyAI(f.uid);
   const be = (f.char as EnemyDef).behaviour;
   return be ? new EnemyAI(be, f.uid) : dummyAi;
 };
+
+/** The switch button: the next party member in a battle; in training, the next character to train with. */
+function switchCharacter(): void {
+  if (!game.isTraining) {
+    if (game.acting) game.switchControl();
+    return;
+  }
+  if (roster.length < 2) return;
+  trainee = (trainee + 1) % roster.length;
+  saveTrainee(trainee);
+  setup.party = trainingParty();
+  game.reset();
+}
 const game = new Battle(loadMoves(), opt, training, sfx, setup, controllerFor);
 document.body.dataset.mode = mode;
 for (const el of document.querySelectorAll<HTMLAnchorElement>('[data-mode]'))
@@ -119,6 +137,7 @@ function handlePresses(): void {
     }
     switch (b) {
       case 'target': targetHeld = 0; break;
+      case 'switch': switchCharacter(); break;
       case 'pause': setPaused(!paused); break;
       case 'step': if (paused) stepOnce = true; break;
       case 'reset': game.reset(); break;
@@ -155,7 +174,7 @@ function frame(now: number): void {
     game.update();
     stepOnce = false;
   }
-  renderer.draw(game);
+  renderer.draw(game, (f) => (f !== game.controlled ? 'AI' : (control[f.char.id] ?? 'manual') === 'semi' ? 'Semi' : 'Manual'));
   panel.readout();
   requestAnimationFrame(frame);
 }

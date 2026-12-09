@@ -1,3 +1,4 @@
+import { BRAWLER } from './characters/brawler';
 import { SWORD } from './characters/sword';
 import type { CharacterDef, EnemyDef } from './defs';
 import { DUMMY } from './enemies/dummy';
@@ -6,7 +7,7 @@ import { THORNBACK } from './enemies/thornback';
 import type { Move } from './moves';
 
 /** Every playable character, by id. Adding a character means adding its file here. */
-export const CHARACTERS: Record<string, CharacterDef> = { [SWORD.id]: SWORD };
+export const CHARACTERS: Record<string, CharacterDef> = { [SWORD.id]: SWORD, [BRAWLER.id]: BRAWLER };
 
 /** Every enemy type, by id. */
 export const ENEMIES: Record<string, EnemyDef> = { [DUMMY.id]: DUMMY, [THORNBACK.id]: THORNBACK, [SKITTER.id]: SKITTER };

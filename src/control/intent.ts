@@ -22,4 +22,6 @@ export const idleIntent = (): Intent => ({ h: 0, v: 0, guard: false, face: 0 });
 export interface Controller {
   /** Called once per simulated frame, before the fighter acts. Writes f.intent and may queue presses. */
   think(b: Battle, f: Fighter): void;
+  /** Called when the controller takes over a fighter (battle start, or a character switch), to drop stale plans. */
+  attach?(): void;
 }
