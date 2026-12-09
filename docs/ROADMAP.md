@@ -341,8 +341,8 @@ second and freeze your character on hits it didn't make.
 
 ### 3.3 Jump is guard + up, no air control
 
-- Jump is queued when up is tapped while guard is held (or guard pressed while
-  up is held, within the buffer). The Space jump goes away.
+- Jump is queued when up is pressed while guard is held. Pressing guard with up
+  already held just guards. The Space jump goes away.
 - Jump direction is fixed at takeoff from the held horizontal direction:
   up-left, straight up, or up-right (guard + up plus a side), at the character's
   `jumpVx`. Air drift code is
