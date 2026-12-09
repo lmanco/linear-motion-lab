@@ -16,6 +16,7 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
 - Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; party KO, and a small end-of-battle panel (won or lost, time, max combo) with retry
 - Enemies can fight back: hitstun shrinks over a long combo (from the 5th hit), opening gaps they guard or hit back through, and heavy enemy moves have ironstance (they absorb hits until the damage breaks the stance; a steel outline shows it)
+- Semi-auto control (set in Lab settings): attack, arte and arcane presses face the target and run to it when it's out of reach
 - Hitstop per fighter: only the attacker and defender freeze, except for arcane artes
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
 - Keyboard, gamepad and touch controls, all rebindable
@@ -32,7 +33,7 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Arcane arte | U | △ |
 | Guard / backstep | L, then tap backward | □, then tap backward |
 | Jump (add a side for forward or back) | L + W | □ + up |
-| Cycle target | Space | R1 |
+| Target: tap for the next one; hold to pause and pick with left / right | Space | R1 |
 | Pause / step / reset | P / O / R | Options pauses |
 | Mute (also the Sound button above the arena) | M | |
 | Hitboxes | H | |

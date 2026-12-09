@@ -3,7 +3,7 @@ import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } 
 import { ALL_DEFAULT_MOVES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
-import type { DummyMode, LabOptions } from '../engine/types';
+import type { ControlMode, DummyMode, LabOptions } from '../engine/types';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -13,6 +13,9 @@ const STATE_NAMES = { free: 'Neutral', guard: 'Guard', blk: 'Blockstun', back: '
 export interface PanelHooks {
   togglePause(): void;
   reset(): void;
+  /** The controlled character's control mode, and setting it. */
+  control(): ControlMode;
+  setControl(m: ControlMode): void;
 }
 
 /** The HTML around the arena: readout, lab settings and the editable move table. */
@@ -49,6 +52,12 @@ export class Panel {
       this.refocus();
     });
     this.setMute(opt.mute);
+    const ctl = $<HTMLSelectElement>('oCtl');
+    ctl.value = hooks.control();
+    ctl.addEventListener('change', () => {
+      hooks.setControl(ctl.value as ControlMode);
+      this.refocus();
+    });
     const mode = $<HTMLSelectElement>('oMode');
     // The dummy only exists in the training room.
     mode.disabled = !g.isTraining;

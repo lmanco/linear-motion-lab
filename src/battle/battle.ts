@@ -49,6 +49,8 @@ export class Battle {
   /** Battle-wide hitstop frames left (arcane hits): everything freezes. Other hits freeze only the fighters involved (Fighter.stop). */
   stop = 0;
   phase: Phase = 'fight';
+  /** The player is holding the target button to pick a target: the battle waits (main skips updates) and the target is boxed. */
+  picking = false;
   /** Frames left in the intro or the victory / defeat beat. */
   phaseT = 0;
   /** Totals for the results screen. */
@@ -211,12 +213,13 @@ export class Battle {
     for (const f of this.fighters) if (f.target === gone.uid) f.target = this.nearestOpponent(f)?.uid ?? null;
   }
 
-  /** Moves f's target to the next opponent to the right, wrapping around. */
-  cycleTarget(f: Fighter): void {
+  /** Moves f's target to the next opponent to the right (step 1) or left (-1), wrapping around. */
+  cycleTarget(f: Fighter, step: 1 | -1 = 1): void {
     const list = this.opponents(f).sort((a, c) => a.x - c.x || a.uid - c.uid);
     if (!list.length) return;
-    const i = list.findIndex((o) => o.uid === f.target);
-    f.target = list[(i + 1) % list.length].uid;
+    const cur = this.targetOf(f);
+    const i = list.findIndex((o) => o === cur);
+    f.target = list[(Math.max(i, step > 0 ? -1 : 0) + step + list.length) % list.length].uid;
     this.sfx.play('target');
   }
 
@@ -225,8 +228,8 @@ export class Battle {
   }
 
   /** Records a button press in a fighter's input buffer. */
-  queue(f: Fighter, act: ActionKind, dir: Aim = null): void {
-    f.buffer = { act, dir, t: f.clock };
+  queue(f: Fighter, act: ActionKind, dir: Aim = null, face?: -1 | 1): void {
+    f.buffer = { act, dir, t: f.clock, face };
   }
 
   /** True while f's current move can be cancelled into a higher tier (or its chain follow-up). */

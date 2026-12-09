@@ -15,7 +15,7 @@ export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
   { id: 'arte', label: 'Arte' },
   { id: 'arc', label: 'Arcane arte' },
   { id: 'guard', label: 'Guard (+ up: jump)' },
-  { id: 'target', label: 'Cycle target' },
+  { id: 'target', label: 'Target (tap: next; hold: pick with ← →)' },
   { id: 'pause', label: 'Pause', lab: true },
   { id: 'step', label: 'Frame step', lab: true },
   { id: 'reset', label: 'Reset', lab: true },

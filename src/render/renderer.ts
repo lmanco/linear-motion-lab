@@ -74,7 +74,7 @@ export class Renderer {
     for (const f of order) {
       if (f.team === 'party') this.drawFighter(f);
     }
-    if (!g.isTraining) this.drawMarkers(g);
+    if (!g.isTraining || g.picking) this.drawMarkers(g);
     this.drawParticles(g);
     this.drawNumbers(g);
     if (g.opt.box) this.drawBoxes(g);
@@ -328,6 +328,10 @@ export class Renderer {
     }
     const t = g.targetOf(g.controlled);
     if (!t) return;
+    if (g.picking) {
+      this.pickBox(t);
+      return;
+    }
     const bob = Math.sin(g.frame / 8) * 3;
     const y = (t.st === 'down' ? t.y - 50 : t.y - t.char.body.h - 44) + bob;
     cx.fillStyle = '#ffcf5a';
@@ -340,6 +344,47 @@ export class Renderer {
     cx.closePath();
     cx.stroke();
     cx.fill();
+  }
+
+  /** Picking a target: corner brackets around it and its name and HP above. */
+  private pickBox(t: Fighter): void {
+    const cx = this.ctx;
+    const down = t.st === 'down';
+    const w = (down ? t.char.body.h : t.char.body.w) + 28;
+    const h = (down ? t.char.body.w : t.char.body.h) + 24;
+    const x0 = t.x - w / 2;
+    const y0 = t.y - h + 6;
+    const c = 14;
+    cx.save();
+    cx.strokeStyle = '#ffcf5a';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x0 + w, y0, -1, 1], [x0, y0 + h, 1, -1], [x0 + w, y0 + h, -1, -1]]) {
+      cx.moveTo(x + dx * c, y);
+      cx.lineTo(x, y);
+      cx.lineTo(x, y + dy * c);
+    }
+    cx.stroke();
+    const label = t.name;
+    const hp = `${Math.ceil(t.hp)} / ${t.char.stats.hp}`;
+    cx.font = `600 13px ${FONT}`;
+    const hpW = cx.measureText(hp).width;
+    cx.font = `700 16px ${FONT}`;
+    const bw = Math.max(110, hpW + 24, cx.measureText(label).width + 24);
+    const by = y0 - 52;
+    // Keep the label on screen when the target is at the edge.
+    const sx = this.scrollX ?? 0;
+    const lx = Math.max(sx + bw / 2 + 8, Math.min(sx + W - bw / 2 - 8, t.x));
+    cx.fillStyle = 'rgba(20,17,27,.88)';
+    this.roundRect(lx - bw / 2, by, bw, 44, 6);
+    cx.fill();
+    cx.textAlign = 'center';
+    cx.fillStyle = '#eee9f3';
+    cx.fillText(label, lx, by + 18);
+    cx.font = `600 13px ${FONT}`;
+    cx.fillStyle = '#a69fb5';
+    cx.fillText(hp, lx, by + 36);
+    cx.restore();
   }
 
   private drawParticles(g: Battle): void {

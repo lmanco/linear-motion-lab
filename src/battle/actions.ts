@@ -6,7 +6,7 @@ import type { Battle } from './battle';
 import type { Fighter } from './fighter';
 
 /** The move id f's slots give for an action and direction, or null if the slot is empty. */
-function pick(f: Fighter, act: ActionKind, dir: Aim): string | null {
+export function pick(f: Fighter, act: ActionKind, dir: Aim): string | null {
   const set = f.air ? f.slots.air : f.slots.ground;
   if (act === 'arc') return set.arcane;
   const d: Dir = dir ?? 'n';
@@ -14,9 +14,10 @@ function pick(f: Fighter, act: ActionKind, dir: Aim): string | null {
   return slots[d] ?? slots.n;
 }
 
-function startMove(b: Battle, f: Fighter, m: Move): void {
+function startMove(b: Battle, f: Fighter, m: Move, face?: -1 | 1): void {
   const h = f.intent.h;
-  if (h) f.face = h > 0 ? 1 : -1;
+  if (face) f.face = face;
+  else if (h) f.face = h > 0 ? 1 : -1;
   else if (f.intent.face) f.face = f.intent.face;
   f.st = 'move';
   f.mv = m;
@@ -89,6 +90,6 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
     }
     return true;
   }
-  startMove(b, f, m);
+  startMove(b, f, m, a.face);
   return true;
 }

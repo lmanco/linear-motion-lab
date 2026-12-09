@@ -9,9 +9,9 @@ import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadMoves, loadMute } from './data/storage';
+import { loadBindings, loadControl, loadMoves, loadMute, saveControl } from './data/storage';
 import { Sfx } from './engine/audio';
-import { STEP_MS, TRAINING_STAGE } from './engine/constants';
+import { STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
 import { Input } from './engine/input';
 import type { LabOptions, TrainingSettings } from './engine/types';
 import { Renderer } from './render/renderer';
@@ -23,7 +23,8 @@ const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: fals
 const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
-const human = new HumanController(input);
+const control = loadControl();
+const human = new HumanController(input, (f) => control[f.char.id] ?? 'manual');
 
 // Training room (default) or a battle (#battle). The party is the first configured member that exists, for now.
 const mode: 'training' | 'battle' = location.hash === '#battle' ? 'battle' : 'training';
@@ -67,7 +68,36 @@ const setPaused = (v: boolean) => {
   paused = v;
   panel.setPaused(v);
 };
-const panel = new Panel(game, input, { togglePause: () => setPaused(!paused), reset: () => game.reset() });
+const panel = new Panel(game, input, {
+  togglePause: () => setPaused(!paused),
+  reset: () => game.reset(),
+  control: () => control[game.controlled.char.id] ?? 'manual',
+  setControl: (m) => {
+    control[game.controlled.char.id] = m;
+    saveControl(control);
+  },
+});
+
+/**
+ * The target button: a tap cycles to the next target; holding it pauses the
+ * battle and boxes the target, and left / right pick another until it's let go.
+ * targetHeld is how long it's been down (ms), or -1 when it's up.
+ */
+let targetHeld = -1;
+function updateTargeting(dt: number): void {
+  if (targetHeld < 0) return;
+  if (input.held('target')) {
+    targetHeld += dt;
+    if (!game.picking && targetHeld >= TARGET_HOLD_MS && game.acting) {
+      game.picking = true;
+      sfx.play('target');
+    }
+    return;
+  }
+  if (!game.picking && game.acting) game.cycleTarget(game.controlled);
+  game.picking = false;
+  targetHeld = -1;
+}
 
 input.onPress = () => sfx.unlock();
 input.onPadChange = (connected) => game.note(connected ? 'Gamepad connected' : 'Gamepad disconnected');
@@ -81,7 +111,14 @@ canvas.addEventListener('pointerdown', () => {
 function handlePresses(): void {
   for (const b of input.poll()) {
     if (results.press(b)) continue;
+    if (game.picking) {
+      // Picking a target: left and right move it, everything else waits.
+      if (b === 'left' || b === 'right') game.cycleTarget(game.controlled, b === 'left' ? -1 : 1);
+      else if (b === 'mute') panel.setMute(!opt.mute);
+      continue;
+    }
     switch (b) {
+      case 'target': targetHeld = 0; break;
       case 'pause': setPaused(!paused); break;
       case 'step': if (paused) stepOnce = true; break;
       case 'reset': game.reset(); break;
@@ -99,10 +136,14 @@ function frame(now: number): void {
   const dt = Math.min(100, now - last);
   last = now;
   handlePresses();
+  updateTargeting(dt);
   // The results panel opens when the battle ends, and closes if the battle is reset from the lab panel.
   if (game.phase === 'results' && !results.open) results.show(game.won === true, game.stats);
   else if (game.phase !== 'results' && results.open) results.hide();
-  if (!paused) {
+  if (game.picking) {
+    // The battle waits while a target is picked.
+    acc = 0;
+  } else if (!paused) {
     acc += dt * (opt.slow ? 0.5 : 1);
     let n = 0;
     while (acc >= STEP_MS && n < 5) {

@@ -24,7 +24,7 @@
 </section>
 <section class="card"><h2>Controls</h2>
 <table class="binds"><thead><tr><th>Action</th><th colspan="2">Keyboard</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
-<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes work from neutral too. In a battle, cycle target picks the enemy you face and attack.</p>
+<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes work from neutral too. In a battle, tap target for the next enemy, or hold it to pause and pick one with left and right. Semi-auto control (Lab settings) turns your attacks toward the target and runs you to it.</p>
 <div class="row"><button id="bBinds">Reset controls</button></div>
 </section>
 <section class="card"><h2>Lab settings</h2>
@@ -35,13 +35,14 @@
 <label><input type="checkbox" id="oChain">Free arte chaining (any arte into a different arte)</label>
 <label><input type="checkbox" id="oMute">Mute <kbd>M</kbd></label>
 </div>
+<div class="row"><label for="oCtl">Control</label><select id="oCtl"><option value="manual">Manual</option><option value="semi">Semi-auto</option></select></div>
 <div class="row"><label for="oMode">Dummy</label><select id="oMode"><option value="stand">Stands</option><option value="guard">Guards</option><option value="swing">Swings back</option></select><button id="bPause">Pause</button><button id="bReset">Reset</button></div>
 </section>
 <section class="card"><h2>Gamepad</h2>
 <p class="padst" id="padSt">No gamepad yet. Connect one and press any button.</p>
 <p class="note" id="padWarn" hidden>This pad doesn't use the standard mapping, so buttons may be in odd places. Rebind them in Controls.</p>
 <dl class="ro"><dt>Held</dt><dd id="padHeld">—</dd><dt>Stick</dt><dd id="padAxes">—</dd></dl>
-<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard (□ + up jumps), R1 cycle target, Options pause. Any standard pad works with the same button positions.</p>
+<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard (□ + up jumps), R1 target (tap: next, hold: pick), Options pause. Any standard pad works with the same button positions.</p>
 </section>
 </div>
 

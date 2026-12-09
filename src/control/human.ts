@@ -1,17 +1,33 @@
+import { pick } from '../battle/actions';
 import type { Battle } from '../battle/battle';
 import type { Fighter } from '../battle/fighter';
-import { BACKSTEP_JUMP_GRACE } from '../engine/constants';
+import { reachOf } from '../data/moves';
+import { BACKSTEP_JUMP_GRACE, SEMI_APPROACH_FRAMES } from '../engine/constants';
 import type { Btn, Input } from '../engine/input';
+import type { ActionKind, Aim, ControlMode } from '../engine/types';
 import type { Controller } from './intent';
 
-/** Keyboard, gamepad and touch, through the bindings in Input. */
+/** A semi-auto press waiting to get in range: the action, its direction, and frames left. */
+interface Approach {
+  act: ActionKind;
+  dir: Aim;
+  t: number;
+}
+
+/**
+ * Keyboard, gamepad and touch, through the bindings in Input.
+ * Manual: everything is yours. Semi-auto: attack, arte and arcane presses
+ * face the target, and from neutral run to it first when it's out of the
+ * move's reach; moving, guarding or jumping calls the run off.
+ */
 export class HumanController implements Controller {
   /** Frames left before a guard + away tap turns into a backstep (0: none pending). */
   private pendingBack = 0;
   /** Frames since the last guard + up jump, so the back half of an up-back diagonal doesn't also backstep. */
   private sinceJump = Infinity;
+  private approach: Approach | null = null;
 
-  constructor(private input: Input) {}
+  constructor(private input: Input, private modeOf: (f: Fighter) => ControlMode) {}
 
   think(b: Battle, f: Fighter): void {
     const i = this.input;
@@ -21,20 +37,22 @@ export class HumanController implements Controller {
     this.sinceJump++;
     // A pending backstep is cancelled by an up press (see jump), not by up already held.
     if (this.pendingBack > 0 && --this.pendingBack === 0 && i.held('guard')) b.queue(f, 'back');
+    if (this.approach) this.runIn(b, f, this.approach);
   }
 
   /** A newly pressed battle button, buffered right away (even while paused, as before). */
   press(b: Battle, f: Fighter, btn: Btn): void {
     const i = this.input;
     switch (btn) {
-      case 'atk': b.queue(f, 'atk', i.aim()); break;
-      case 'arte': b.queue(f, 'arte', i.aim()); break;
-      case 'arc': b.queue(f, 'arc'); break;
-      case 'target': b.cycleTarget(f); break;
+      case 'atk': this.attack(b, f, 'atk', i.aim()); break;
+      case 'arte': this.attack(b, f, 'arte', i.aim()); break;
+      case 'arc': this.attack(b, f, 'arc', null); break;
       // Jump is pressing up while guarding. Pressing guard with up already held just guards.
       case 'up': if (i.held('guard')) this.jump(b, f); break;
+      case 'guard': this.approach = null; break;
       case 'left':
       case 'right':
+        this.approach = null;
         // Tap backward (away from where you face) while guarding to backstep (unless an up press follows: that's a back jump).
         if (i.held('guard') && (btn === 'left' ? -1 : 1) === -f.face && this.sinceJump > BACKSTEP_JUMP_GRACE) {
           if (BACKSTEP_JUMP_GRACE) this.pendingBack = BACKSTEP_JUMP_GRACE;
@@ -44,9 +62,50 @@ export class HumanController implements Controller {
     }
   }
 
+  private attack(b: Battle, f: Fighter, act: ActionKind, dir: Aim): void {
+    this.approach = null;
+    const t = this.modeOf(f) === 'semi' ? b.targetOf(f) : undefined;
+    if (!t) {
+      b.queue(f, act, dir);
+      return;
+    }
+    const neutral = (f.st === 'free' || f.st === 'guard') && !f.air;
+    if (neutral && !this.inReach(b, f, act, dir)) {
+      this.approach = { act, dir, t: SEMI_APPROACH_FRAMES };
+      return;
+    }
+    b.queue(f, act, dir, t.x >= f.x ? 1 : -1);
+  }
+
+  /** Semi-auto: run toward the target, and fire the pressed move once it's in reach. */
+  private runIn(b: Battle, f: Fighter, a: Approach): void {
+    const t = b.targetOf(f);
+    const free = (f.st === 'free' || f.st === 'guard') && !f.air;
+    if (!t || !free || --a.t <= 0) {
+      this.approach = null;
+      return;
+    }
+    const face = t.x >= f.x ? 1 : -1;
+    if (this.inReach(b, f, a.act, a.dir)) {
+      this.approach = null;
+      b.queue(f, a.act, a.dir, face);
+      return;
+    }
+    f.intent.h = face;
+    f.intent.guard = false;
+  }
+
+  private inReach(b: Battle, f: Fighter, act: ActionKind, dir: Aim): boolean {
+    const t = b.targetOf(f);
+    const id = pick(f, act, dir);
+    if (!t || !id) return true;
+    return Math.abs(t.x - f.x) <= reachOf(b.moves[id]);
+  }
+
   private jump(b: Battle, f: Fighter): void {
     this.pendingBack = 0;
     this.sinceJump = 0;
+    this.approach = null;
     b.queue(f, 'jump');
   }
 }

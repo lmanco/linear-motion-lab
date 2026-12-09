@@ -81,7 +81,12 @@ export interface Action {
   dir: Aim;
   /** Frame it was pressed, for the input buffer. */
   t: number;
+  /** Facing to start the move with (semi-auto turns toward the target); otherwise the held direction decides. */
+  face?: -1 | 1;
 }
+
+/** How the player's character is driven: full control, or attacks that face and run to the target. Auto comes with party AI. */
+export type ControlMode = 'manual' | 'semi';
 
 /** One cell of the frame meter. */
 export type MeterCode = 'i' | 's' | 'a' | 'r' | 'c' | 'v' | 'h' | 'g';

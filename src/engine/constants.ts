@@ -73,3 +73,8 @@ export const OUTCOME_BEAT = 70;
 /** Opacity of a KO'd party member lying on the floor. */
 export const PARTY_KO_ALPHA = 0.55;
 
+
+/** Holding the target button this long (ms, real time) pauses the battle to pick a target; a shorter tap cycles it. */
+export const TARGET_HOLD_MS = 220;
+/** Semi-auto: frames a press keeps running toward a target out of reach before giving up. */
+export const SEMI_APPROACH_FRAMES = 60;

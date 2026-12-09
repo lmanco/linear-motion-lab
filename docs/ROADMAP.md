@@ -333,7 +333,9 @@ second and freeze your character on hits it didn't make.
 - Getting hit turns enemies toward the attacker, not party members.
 - The controlled character's target gets a marker (a downward chevron above
   its head) and its HP bar at the top of the HUD.
-- Target cycle button steps through living enemies ordered by x.
+- Target button: a tap steps to the next living enemy by x (wrapping). Holding
+  it (`TARGET_HOLD_MS`) pauses the battle, boxes the target with its name and
+  HP, and left / right step through enemies until it's let go.
 - When a target dies or is KO'd, everyone targeting it retargets to the nearest
   living opponent on the same frame.
 - Enemies target by aggro: whoever dealt them the most damage in the last
@@ -561,7 +563,7 @@ and bindings are saved in the browser.
 | Arcane arte | U | △ |
 | Guard / backstep | L, then tap away | □, then tap away |
 | Jump | L + W (guard + up) | □ + up |
-| Cycle target | Space | R1 |
+| Target (tap: next; hold: pause and pick) | Space | R1 |
 | Switch character | Tab | L1 |
 | Battle menu | Esc or Enter | Options |
 | Lab pause / step / reset / hitboxes | P / O / R / H | Touchpad pauses; others unbound |
@@ -763,6 +765,17 @@ already in from M3.
 Left out until there's game design around them: the mode select screen (the
 Training / Battle links stay), the grade and score, par times, and the fuller
 results (damage dealt and taken, KO counts).
+
+### Done early: semi-auto and target picking
+
+Asked for before M5. Semi-auto from 3.6 for the controlled character, set per
+character in the lab panel (Control: Manual / Semi-auto, saved in the
+browser); auto waits for party AI. Attack, arte and arcane presses face the
+target (side slots too); from neutral on the ground, a press out of the move's
+`reachOf` runs toward the target and fires on arrival, giving up after
+`SEMI_APPROACH_FRAMES` (60) or when you press a direction, guard or jump.
+Chains and cancels are unchanged. Target picking: tap to cycle, hold to pause
+and pick with left / right (3.2). M6 keeps the archer and auto mode.
 
 ### M5. A second party member, party AI, switching
 

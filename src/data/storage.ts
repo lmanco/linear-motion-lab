@@ -1,6 +1,7 @@
 import { EDITABLE, minFor, type Move, type MoveTable } from './moves';
 import { ALL_DEFAULT_MOVES } from './roster';
 import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/input';
+import type { ControlMode } from '../engine/types';
 
 const KEY = 'lml-moves';
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -108,6 +109,28 @@ export function loadMute(): boolean {
 export function saveMute(m: boolean): void {
   try {
     localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
+const CONTROL_KEY = 'lml-control';
+
+/** Control mode per character id (manual when unset). */
+export function loadControl(): Record<string, ControlMode> {
+  const out: Record<string, ControlMode> = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(CONTROL_KEY) ?? '{}') ?? {};
+    for (const [k, v] of Object.entries(saved)) if (v === 'manual' || v === 'semi') out[k] = v;
+  } catch {
+    /* storage unavailable or corrupt: manual */
+  }
+  return out;
+}
+
+export function saveControl(c: Record<string, ControlMode>): void {
+  try {
+    localStorage.setItem(CONTROL_KEY, JSON.stringify(c));
   } catch {
     /* ignore */
   }
