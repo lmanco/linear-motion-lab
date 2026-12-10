@@ -4,7 +4,7 @@ import { partyConfig } from '../data/party.config';
 import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
-import type { ControlMode, DummyMode, LabOptions } from '../engine/types';
+import type { DummyMode, LabOptions } from '../engine/types';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -14,9 +14,6 @@ const STATE_NAMES = { free: 'Neutral', guard: 'Guard', blk: 'Blockstun', back: '
 export interface PanelHooks {
   togglePause(): void;
   reset(): void;
-  /** The controlled character's control mode, and setting it. */
-  control(): ControlMode;
-  setControl(m: ControlMode): void;
 }
 
 /** The HTML around the arena: readout, lab settings and the editable move table. */
@@ -27,12 +24,11 @@ export class Panel {
     tp: $('rTp'), last: $('rLast'), best: $('rBest'),
   };
   private pad = { st: $('padSt'), held: $('padHeld'), axes: $('padAxes'), warn: $('padWarn') };
-  private ctl = $<HTMLSelectElement>('oCtl');
   private charPick = $<HTMLSelectElement>('oChar');
   /** The controlled fighter last time the readout ran, to follow switches. */
   private shown: string;
 
-  constructor(private g: Battle, private input: Input, private hooks: PanelHooks) {
+  constructor(private g: Battle, private input: Input, hooks: PanelHooks) {
     const opt = g.opt;
     const bind = (id: string, key: keyof LabOptions) => {
       const el = $<HTMLInputElement>(id);
@@ -44,6 +40,7 @@ export class Panel {
     };
     bind('oBox', 'box');
     bind('oSlow', 'slow');
+    bind('oEnemyHp', 'enemyHp');
     bind('oWhiff', 'whiff');
     bind('oChain', 'freeChain');
     const mute = $<HTMLInputElement>('oMute');
@@ -57,12 +54,6 @@ export class Panel {
       this.refocus();
     });
     this.setMute(opt.mute);
-    const ctl = this.ctl;
-    ctl.value = hooks.control();
-    ctl.addEventListener('change', () => {
-      hooks.setControl(ctl.value as ControlMode);
-      this.refocus();
-    });
     const mode = $<HTMLSelectElement>('oMode');
     // The dummy only exists in the training room.
     mode.disabled = !g.isTraining;
@@ -188,9 +179,8 @@ export class Panel {
     const g = this.g;
     const p = g.controlled;
     if (p.char.id !== this.shown) {
-      // Switched character: the control setting and move table follow.
+      // Switched character: the move table follows.
       this.shown = p.char.id;
-      this.ctl.value = this.hooks.control();
       this.charPick.value = p.char.id;
       this.renderTable();
     }

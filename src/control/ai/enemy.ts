@@ -1,7 +1,7 @@
 import type { Battle } from '../../battle/battle';
 import type { Fighter } from '../../battle/fighter';
 import type { Behaviour, Dir } from '../../data/defs';
-import { nextOf, phaseOf, reachOf } from '../../data/moves';
+import { nextOf, phaseOf, reachOf, usableIn } from '../../data/moves';
 import { AGGRO_SWITCH, AGGRO_WINDOW } from '../../engine/constants';
 import type { Aim } from '../../engine/types';
 import type { Controller } from '../intent';
@@ -54,9 +54,14 @@ export class EnemyAI implements Controller {
     if (f.st === 'move') {
       // Press on into the chain after a hit, sometimes.
       const m = f.mv!;
-      if (f.conf && nextOf(m, 'n') && this.chainRolled !== f.mid && b.cancelOpen(f)) {
+      // Press on into the chain after a hit, sometimes; or, if it doesn't, cancel into an arte that reaches.
+      if (f.conf && m.tier === 0 && this.chainRolled !== f.mid && b.cancelOpen(f)) {
         this.chainRolled = f.mid;
-        if (b.rng.next() < this.be.chainChance) b.queue(f, 'atk');
+        if (nextOf(m, 'n') && b.rng.next() < this.be.chainChance) b.queue(f, 'atk');
+        else if (b.rng.next() < (this.be.arteChance ?? 0)) {
+          const a = this.pick(b, f, dist, 'arte');
+          if (a) b.queue(f, 'arte', a.dir);
+        }
       }
       return;
     }
@@ -86,9 +91,9 @@ export class EnemyAI implements Controller {
       // (an ironstance move can plough through the next hit).
       this.wasStuck = false;
       if (!it.guard && b.rng.next() < this.be.retaliate) {
-        const dir = this.attackFor(b, f, dist);
-        if (dir !== undefined) {
-          b.queue(f, 'atk', dir);
+        const a = this.attackFor(b, f, dist);
+        if (a) {
+          b.queue(f, a.act, a.dir);
           return;
         }
       }
@@ -112,8 +117,8 @@ export class EnemyAI implements Controller {
         else this.plan = 'wait';
         break;
       case 'attack': {
-        const dir = this.attackFor(b, f, dist);
-        if (dir !== undefined) b.queue(f, 'atk', dir);
+        const a = this.attackFor(b, f, dist);
+        if (a) b.queue(f, a.act, a.dir);
         else if (dist > this.be.preferred) {
           // Nothing reaches yet: walk in and try again next frame.
           it.h = toward;
@@ -145,13 +150,24 @@ export class EnemyAI implements Controller {
     this.plan = 'wait';
   }
 
-  /** A ground base-attack direction whose move reaches dist, picked at random; undefined if none does. */
-  private attackFor(b: Battle, f: Fighter, dist: number): Aim | undefined {
-    const slots = f.slots.base.ground;
-    const ok = DIRS.filter((d) => slots[d] && reachOf(b.moves[slots[d]!]) >= dist);
-    if (!ok.length) return undefined;
-    const d = ok[Math.floor(b.rng.next() * ok.length)];
-    return d === 'n' ? null : d;
+  /** A ground base attack or arte that reaches dist, picked at random; undefined if none does. */
+  private attackFor(b: Battle, f: Fighter, dist: number): { act: 'atk' | 'arte'; dir: Aim } | undefined {
+    return this.pick(b, f, dist, 'atk', 'arte');
+  }
+
+  /** A random slot, among the given kinds, whose ground move reaches dist and whose TP it has. */
+  private pick(b: Battle, f: Fighter, dist: number, ...acts: ('atk' | 'arte')[]): { act: 'atk' | 'arte'; dir: Aim } | undefined {
+    const ok: { act: 'atk' | 'arte'; dir: Aim }[] = [];
+    for (const act of acts) {
+      const slots = act === 'atk' ? f.slots.base.ground : f.slots.arte;
+      for (const d of DIRS) {
+        const id = slots[d];
+        if (!id) continue;
+        const m = b.moves[id];
+        if (reachOf(m) >= dist && f.tp >= m.tp && (act === 'atk' || usableIn(m, false))) ok.push({ act, dir: d === 'n' ? null : d });
+      }
+    }
+    return ok.length ? ok[Math.floor(b.rng.next() * ok.length)] : undefined;
   }
 
   /** The attack coming at f right now (startup or active, facing it, in reach), as a key; '' if none. */

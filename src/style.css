@@ -61,3 +61,6 @@ a{color:var(--cn)}
 .bhint{margin:8px 0 0;color:var(--mute);font-size:14px}
 .blist h3{margin:8px 0 0;font-size:14px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .blist h3:first-child{margin-top:0}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.bgrid button{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:36px;text-align:left;font-weight:600}
+.blist button.off{opacity:.55}

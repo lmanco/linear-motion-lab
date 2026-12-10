@@ -163,10 +163,7 @@ export function findHits(b: Battle, f: Fighter, out: PendingHit[]): void {
     if (m.every ? f.mf - last < m.every : last > 0) continue;
     if (!overlaps(box, hurtbox(d, d.char.body))) continue;
     f.hitLog.set(d.uid, f.mf);
-    if (d.inv > 0) {
-      b.note('Evaded');
-      continue;
-    }
+    if (d.inv > 0) continue;
     const isFinal = !!m.fin && f.mf > m.s + m.a - (m.every ?? 0);
     out.push({ att: f, def: d, m, dir: f.face, fin: isFinal ? m.fin! : null, hx: d.x - f.face * 12, hy: d.y - 58 });
   }

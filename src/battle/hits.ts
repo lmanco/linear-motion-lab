@@ -53,10 +53,8 @@ export function strike(
     hitstop(b, att, def, 4, m, freeze);
     b.spark(hx, hy, GUARD_SPARK, 6);
     b.sfx.play('block');
-    b.note(def.team === 'party' ? 'Guard' : 'Guarded');
     return;
   }
-  if (guarding) b.note('Guard crush');
 
   // Ironstance: a move with stance points shrugs off hits until their damage uses the points up.
   const own = def.st === 'move' ? def.mv : null;
@@ -79,12 +77,10 @@ export function strike(
       return;
     }
     def.iron = 0;
-    if (seen) b.note('Stance broken');
   }
 
   let stun = m.stun;
   if (def.st === 'move') {
-    b.note('Counter hit');
     stun = Math.round(stun * COUNTER_STUN);
   }
   const dmg = damageOf(m, att, def);

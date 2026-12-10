@@ -94,6 +94,8 @@ export interface Behaviour {
   guardChance: number;
   /** Chance to press on into its chain after a hit. */
   chainChance: number;
+  /** Chance to cancel into an arte after a base attack connects, when it doesn't chain (default 0). */
+  arteChance?: number;
   /** Chance to attack the moment it gets out of hitstun, knockdown or blockstun (when not guarding). */
   retaliate: number;
 }

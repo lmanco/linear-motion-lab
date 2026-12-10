@@ -63,6 +63,8 @@ export interface LabOptions {
   /** Any arte can cancel into a different arte, CC-style, instead of only going up a tier. */
   freeChain: boolean;
   mute: boolean;
+  /** HP bars over enemies (off by default). */
+  enemyHp: boolean;
 }
 
 export type DummyMode = 'stand' | 'guard' | 'swing';
@@ -88,7 +90,8 @@ export interface Action {
 }
 
 /** How the player's character is driven: full control, or attacks that face and run to the target. Auto comes with party AI. */
-export type ControlMode = 'manual' | 'semi';
+/** How the character you control is driven: by you, by you with run-in and auto-facing, or by party AI. */
+export type ControlMode = 'manual' | 'semi' | 'auto';
 
 /** One cell of the frame meter. */
 export type MeterCode = 'i' | 's' | 'a' | 'r' | 'c' | 'v' | 'h' | 'g';

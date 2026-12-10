@@ -118,14 +118,15 @@ export function saveMute(m: boolean): void {
 
 const CONTROL_KEY = 'lml-control';
 
-/** Control mode per character id (manual when unset). */
+/** Control mode per character id (unset: the defaults in main). */
 export function loadControl(): Record<string, ControlMode> {
   const out: Record<string, ControlMode> = {};
   try {
-    const saved = JSON.parse(localStorage.getItem(CONTROL_KEY) ?? '{}') ?? {};
-    for (const [k, v] of Object.entries(saved)) if (v === 'manual' || v === 'semi') out[k] = v;
+    const saved = JSON.parse(localStorage.getItem(CONTROL_KEY) ?? '{}');
+    if (saved && typeof saved === 'object')
+      for (const [k, v] of Object.entries(saved)) if (v === 'manual' || v === 'semi' || v === 'auto') out[k] = v;
   } catch {
-    /* storage unavailable or corrupt: manual */
+    /* storage unavailable or corrupt */
   }
   return out;
 }

@@ -2,7 +2,7 @@ import type { Battle } from '../battle/battle';
 import { alive, type Fighter } from '../battle/fighter';
 import type { EnemyDef } from '../data/defs';
 import { phaseOf } from '../data/moves';
-import { GROUND_Y, H, KO_FADE, PARTY_KO_ALPHA, W } from '../engine/constants';
+import { CALLOUT_FRAMES, CALLOUT_POP, GROUND_Y, H, KO_FADE, PARTY_KO_ALPHA, W } from '../engine/constants';
 import { hitbox, hurtbox, projectileBox } from '../engine/geometry';
 import type { Body, MeterCode } from '../engine/types';
 
@@ -370,23 +370,28 @@ export class Renderer {
   /** The controlled fighter's target chevron, and HP bars over hurt enemies. */
   private drawMarkers(g: Battle): void {
     const cx = this.ctx;
-    for (const f of g.fighters) {
-      if (f.team !== 'enemy' || !alive(f) || (f.char as EnemyDef).dummy || f.hp >= f.char.stats.hp) continue;
-      const w = 56;
-      const y = f.y - f.char.body.h - 30;
-      cx.fillStyle = 'rgba(20,17,27,.8)';
-      cx.fillRect(f.x - w / 2 - 1, y - 1, w + 2, 7);
-      cx.fillStyle = '#f08a5d';
-      cx.fillRect(f.x - w / 2, y, w * (f.hp / f.char.stats.hp), 5);
-    }
     const t = g.targetOf(g.controlled);
+    // With enemy HP bars on (lab setting): bars over hurt enemies, and always the target.
+    if (g.opt.enemyHp)
+      for (const f of g.fighters) {
+        if (f.team !== 'enemy' || !alive(f) || (f.char as EnemyDef).dummy) continue;
+        if (f !== t && f.hp >= f.char.stats.hp) continue;
+        const w = 56;
+        const y = this.overhead(f) - 14;
+        cx.fillStyle = 'rgba(20,17,27,.8)';
+        cx.fillRect(f.x - w / 2 - 1, y - 1, w + 2, 7);
+        cx.fillStyle = '#f08a5d';
+        cx.fillRect(f.x - w / 2, y, w * (f.hp / f.char.stats.hp), 5);
+      }
     if (!t) return;
     if (g.picking) {
       this.pickBox(t);
       return;
     }
     const bob = Math.sin(g.frame / 8) * 3;
-    const y = (t.st === 'down' ? t.y - 50 : t.y - t.char.body.h - 44) + bob;
+    // Just over its head, or over its HP bar when those are on.
+    const barred = g.opt.enemyHp && t.team === 'enemy' && !(t.char as EnemyDef).dummy;
+    const y = this.overhead(t) - (barred ? 22 : 14) + bob;
     cx.fillStyle = '#ffcf5a';
     cx.strokeStyle = '#14111b';
     cx.lineWidth = 3;
@@ -397,6 +402,11 @@ export class Renderer {
     cx.closePath();
     cx.stroke();
     cx.fill();
+  }
+
+  /** The top of a fighter as drawn: its head, or its side when it's down. */
+  private overhead(f: Fighter): number {
+    return f.st === 'down' ? f.y - 6 - f.char.body.w : f.y - f.char.body.h;
   }
 
   /** Picking a target: corner brackets around it and its name and HP above. */
@@ -526,8 +536,8 @@ export class Renderer {
       cx.fillText(p.name, x + 10, y + 16);
       cx.textAlign = 'right';
       cx.font = `600 12px ${FONT}`;
-      cx.fillStyle = ko ? '#f08a5d' : '#a69fb5';
-      cx.fillText(ko ? 'KO' : letterOf(p), x + w - 10, y + 15);
+      cx.fillStyle = '#a69fb5';
+      cx.fillText(letterOf(p), x + w - 10, y + 15);
       const bar = (by: number, h: number, v: number, max: number, color: string) => {
         cx.fillStyle = '#2a2435';
         this.roundRect(x + 10, by, w - 72, h, h / 2);
@@ -568,25 +578,34 @@ export class Renderer {
     cx.restore();
   }
 
+  /** The latest arte's name, top centre: pops in over the last one, fades at the end. Enemy artes in red. */
+  private callout(g: Battle): void {
+    const c = g.callout;
+    if (!c) return;
+    const cx = this.ctx;
+    const age = CALLOUT_FRAMES - c.f;
+    const pop = age < CALLOUT_POP ? 1 + 0.25 * (1 - age / CALLOUT_POP) : 1;
+    cx.save();
+    cx.globalAlpha = Math.min(1, c.f / 12, (age + 2) / 4);
+    cx.font = `700 22px ${FONT}`;
+    const tw = cx.measureText(c.text).width;
+    cx.translate(W / 2, 30);
+    cx.scale(pop, pop);
+    cx.fillStyle = c.enemy ? 'rgba(70,14,24,.85)' : 'rgba(20,17,27,.75)';
+    this.roundRect(-tw / 2 - 16, -17, tw + 32, 34, 8);
+    cx.fill();
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillStyle = c.enemy ? '#ff6b6b' : '#eee9f3';
+    cx.fillText(c.text, 0, 1);
+    cx.restore();
+  }
+
   private hud(g: Battle, letterOf: (f: Fighter) => string): void {
     const cx = this.ctx;
     this.partyPanels(g, letterOf);
 
-    // The target's name and HP, top centre (battles only: the dummy can't lose HP).
-    const t = g.isTraining ? undefined : g.targetOf(g.controlled);
-    if (t) {
-      cx.textAlign = 'center';
-      cx.font = `700 16px ${FONT}`;
-      cx.fillStyle = '#eee9f3';
-      cx.fillText(t.name, W / 2, 24);
-      cx.fillStyle = '#2a2435';
-      this.roundRect(W / 2 - 110, 32, 220, 8, 4);
-      cx.fill();
-      cx.fillStyle = '#f08a5d';
-      this.roundRect(W / 2 - 110, 32, 220 * Math.max(0, t.hp / t.char.stats.hp), 8, 4);
-      cx.fill();
-      cx.textAlign = 'left';
-    }
+    this.callout(g);
 
     const live = g.combo.hits > 0 && g.fighters.some((f) => f.team === 'enemy' && f.st === 'hit');
     const shown = live ? g.combo : g.comboShow > 0 ? g.lastCombo : null;
@@ -602,14 +621,6 @@ export class Renderer {
       cx.font = `600 16px ${FONT}`;
       cx.fillStyle = '#d8d0e4';
       cx.fillText(`${shown.dmg} damage`, W - 28, 84);
-      cx.globalAlpha = 1;
-    }
-    if (g.message) {
-      cx.globalAlpha = Math.min(1, g.message.f / 15);
-      cx.textAlign = 'center';
-      cx.font = `700 22px ${FONT}`;
-      cx.fillStyle = '#ffcf5a';
-      cx.fillText(g.message.text, W / 2, g.isTraining ? 48 : 68);
       cx.globalAlpha = 1;
     }
     this.banner(g);

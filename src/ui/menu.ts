@@ -7,8 +7,12 @@ export interface MenuItem {
   disabled?: boolean;
   /** Marks the current choice in a list. */
   current?: boolean;
+  /** Shown dimmed (still selectable): an option that's switched off. */
+  off?: boolean;
   /** A heading shown above this item, starting a section of the list. */
   section?: string;
+  /** Laid out in a two-column grid with the cells next to it. */
+  cell?: boolean;
   run(): void;
 }
 
@@ -111,9 +115,38 @@ export class BattleMenu {
         }
       }
     };
+    // Up / down / left / right go to the nearest button that way on screen
+    // (so grids work); up and down wrap round the list when there's none.
+    const go = (dx: number, dy: number) => {
+      const cur = this.buttons[i];
+      if (!cur) return move(dy || dx);
+      const r = cur.getBoundingClientRect();
+      const cx0 = r.left + r.width / 2;
+      const cy0 = r.top + r.height / 2;
+      let best: HTMLButtonElement | null = null;
+      let bestD = Infinity;
+      for (const btn of this.buttons) {
+        if (btn === cur || btn.disabled) continue;
+        const o = btn.getBoundingClientRect();
+        const ox = o.left + o.width / 2 - cx0;
+        const oy = o.top + o.height / 2 - cy0;
+        const along = dx ? ox * dx : oy * dy;
+        const across = dx ? Math.abs(oy) : Math.abs(ox);
+        if (along <= 4 || (dx && across > 4)) continue;
+        const dist = along + across * 2;
+        if (dist < bestD) {
+          bestD = dist;
+          best = btn;
+        }
+      }
+      if (best) best.focus();
+      else if (dy) move(dy);
+    };
     switch (b) {
-      case 'up': move(-1); break;
-      case 'down': move(1); break;
+      case 'up': go(0, -1); break;
+      case 'down': go(0, 1); break;
+      case 'left': go(-1, 0); break;
+      case 'right': go(1, 0); break;
       case 'atk': (this.buttons[i] ?? this.buttons.find((x) => !x.disabled))?.click(); break;
       case 'arte': this.back(); break;
       case 'menu': this.close(); break;
@@ -137,6 +170,7 @@ export class BattleMenu {
       btn.type = 'button';
       btn.disabled = !!it.disabled;
       if (it.current) btn.classList.add('cur');
+      if (it.off) btn.classList.add('off');
       const l = document.createElement('span');
       l.textContent = it.label;
       btn.append(l);
@@ -149,13 +183,25 @@ export class BattleMenu {
       btn.addEventListener('click', () => it.run());
       return btn;
     });
+    let grid: HTMLElement | null = null;
     items.forEach((it, k) => {
       if (it.section) {
         const s = document.createElement('h3');
         s.textContent = it.section;
         list.append(s);
+        grid = null;
       }
-      list.append(this.buttons[k]);
+      if (it.cell) {
+        if (!grid) {
+          grid = document.createElement('div');
+          grid.className = 'bgrid';
+          list.append(grid);
+        }
+        grid.append(this.buttons[k]);
+      } else {
+        grid = null;
+        list.append(this.buttons[k]);
+      }
     });
     const hint = document.createElement('p');
     hint.className = 'bhint';

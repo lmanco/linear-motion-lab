@@ -32,7 +32,7 @@ export const BRAWLER: CharacterDef = {
     { id: 'knee', name: 'Rising Knee', inp: '↑ Arte', tier: 1, s: 6, a: 8, r: 20, dmg: 75, stun: 32, kx: 1, ky: -13, tp: 10, box: [2, -120, 50, 110], self: [2, -10], sw: [-1.2, -1.2] },
     { id: 'sweep', name: 'Sweep Kick', inp: '↓ Arte', tier: 1, s: 8, a: 4, r: 18, dmg: 65, stun: 26, kx: 3, ky: 0, tp: 10, box: [8, -30, 82, 30], knock: true, sw: [1, 1] },
     { id: 'elbow', name: 'Dash Elbow', inp: '→ Arte', tier: 1, s: 7, a: 10, r: 16, dmg: 60, stun: 26, kx: 4, ky: 0, tp: 10, box: [12, -82, 46, 40], self: [11, 0], hold: true, sw: [-0.2, -0.2] },
-    { id: 'dropKnee', name: 'Drop Knee', inp: '↓ Arte in air', tier: 1, s: 5, a: 24, r: 14, dmg: 65, stun: 30, kx: 2, ky: -5, tp: 10, box: [-4, -52, 56, 58], self: [5, 13], land: true, air: 'only', sw: [1.1, 1.1] },
+    { id: 'dropKnee', name: 'Drop Knee', inp: '↓ Arte in air', tier: 1, s: 5, a: 24, r: 14, dmg: 65, stun: 30, kx: 2, ky: -5, tp: 10, box: [-4, -52, 56, 58], self: [5, 13], land: true, air: 'jump', sw: [1.1, 1.1] },
     // Arcane arte: a flurry that ends in a launching blow.
     { id: 'sparrows', name: 'Thousand Sparrows', inp: 'Arcane', tier: 2, s: 10, a: 30, r: 26, dmg: 24, stun: 28, kx: 1, ky: 0, tp: 20, box: [8, -112, 92, 102], every: 3, fin: [7, -10], crush: true, hang: true, air: 'also', sw: [0, 0] },
   ],

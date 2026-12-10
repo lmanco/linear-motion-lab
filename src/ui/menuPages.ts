@@ -3,6 +3,7 @@ import { alive } from '../battle/fighter';
 import type { CharacterDef, Dir } from '../data/defs';
 import { artesOf, DIRS, SHORTCUT_DIRS, type Loadout } from '../data/loadout';
 import type { Move } from '../data/moves';
+import type { ControlMode } from '../engine/types';
 import type { BattleMenu, MenuItem, MenuPage } from './menu';
 
 /** What the menu pages need from main. */
@@ -15,6 +16,9 @@ export interface MenuContext {
   saveLoadout(): void;
   /** Training only: train with this roster member instead. */
   train(i: number): void;
+  /** A character's control mode, and setting it. */
+  modeOf(id: string): ControlMode;
+  setMode(id: string, m: ControlMode): void;
 }
 
 const DIR_LABEL: Record<Dir, string> = { n: 'Neutral', up: '↑', down: '↓', side: '← / →' };
@@ -26,7 +30,7 @@ export function mainPage(c: MenuContext): MenuPage {
     title: 'Menu',
     items: () => [
       { label: 'Switch character', run: () => c.menu.push(switchPage(c)) },
-      { label: 'Artes', detail: 'Slots, shortcuts, auto use', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
+      { label: 'Artes', detail: 'Control mode, slots, shortcuts', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
       { label: 'Close', run: () => c.menu.close() },
     ],
   };
@@ -36,7 +40,7 @@ const nameOf = (c: MenuContext, id: string) => c.roster.find((r) => r.def.id ===
 const arteName = (c: MenuContext, char: string, move: string | null) =>
   move ? (c.roster.find((r) => r.def.id === char)?.def.moves.find((m) => m.id === move)?.name ?? move) : '—';
 const arteDetail = (m: Move) =>
-  `${m.tier === 2 ? 'Arcane, ' : ''}${m.air === 'only' ? 'air only, ' : m.air ? 'ground and air, ' : ''}${m.tp} TP`;
+  `${m.tier === 2 ? 'Arcane, ' : ''}${m.air === 'jump' ? 'air (jumps), ' : m.air ? 'ground and air, ' : ''}${m.tp} TP`;
 
 /**
  * Switch: in a battle, take control of another member (they trade formation
@@ -79,21 +83,52 @@ function whosePage(c: MenuContext, title: string, then: (i: number) => void): Me
   };
 }
 
+export const MODE_LABEL: Record<ControlMode, string> = { manual: 'Manual', semi: 'Semi-auto', auto: 'Auto' };
+const MODES: ControlMode[] = ['manual', 'semi', 'auto'];
+
 /**
- * One member's artes: the four arte directions and four shortcuts used while
- * you control them, and which artes party AI may use when it plays them.
+ * One member's artes. Their control mode is at the top (attack cycles it). On
+ * Manual or Semi-auto you set the arte directions and shortcuts; on Auto it
+ * lists every arte, and attack switches one on or off for the AI.
  */
 function artesPage(c: MenuContext, i: number): MenuPage {
   const { def, name } = c.roster[i];
   return {
     title: `${name}: artes`,
     items: () => {
+      const mode = c.modeOf(def.id);
+      const control: MenuItem = {
+        label: 'Control',
+        detail: MODE_LABEL[mode],
+        run: () => {
+          c.setMode(def.id, MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+          c.menu.refresh();
+        },
+      };
+      if (mode === 'auto') {
+        const off = c.loadout.off[def.id];
+        const grid = artesOf(def).map((m, k): MenuItem => {
+          const on = !off.includes(m.id);
+          return {
+            section: k === 0 ? 'Artes it uses (attack: on / off)' : undefined,
+            cell: true,
+            label: m.name,
+            detail: on ? `${m.tp} TP` : 'Off',
+            off: !on,
+            run: () => {
+              if (on) off.push(m.id);
+              else off.splice(off.indexOf(m.id), 1);
+              c.saveLoadout();
+              c.menu.refresh();
+            },
+          };
+        });
+        return [control, ...grid];
+      }
       const set = c.loadout.artes[def.id];
       const scs = c.loadout.shortcuts[def.id];
-      const off = c.loadout.off[def.id];
-      const all = artesOf(def);
       const slots = DIRS.map((d, k): MenuItem => ({
-        section: k === 0 ? 'Arte button (when you control them)' : undefined,
+        section: k === 0 ? 'Arte button' : undefined,
         label: `Arte ${DIR_LABEL[d]}`,
         detail: arteName(c, def.id, set[d]),
         run: () =>
@@ -127,38 +162,7 @@ function artesPage(c: MenuContext, i: number): MenuPage {
             ),
         };
       });
-      const auto: MenuItem = {
-        section: 'Auto (party AI)',
-        label: 'Artes it may use',
-        detail: `${all.length - off.length} of ${all.length}`,
-        run: () => c.menu.push(autoPage(c, i)),
-      };
-      return [...slots, ...shortcuts, auto];
-    },
-  };
-}
-
-/** Which of a member's artes party AI may use: each one on or off. */
-function autoPage(c: MenuContext, i: number): MenuPage {
-  const { def, name } = c.roster[i];
-  return {
-    title: `${name}: auto artes`,
-    items: () => {
-      const off = c.loadout.off[def.id];
-      return artesOf(def).map((m): MenuItem => {
-        const on = !off.includes(m.id);
-        return {
-          label: m.name,
-          current: on,
-          detail: on ? 'On' : 'Off',
-          run: () => {
-            if (on) off.push(m.id);
-            else off.splice(off.indexOf(m.id), 1);
-            c.saveLoadout();
-            c.menu.refresh();
-          },
-        };
-      });
+      return [control, ...slots, ...shortcuts];
     },
   };
 }

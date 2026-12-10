@@ -1,7 +1,7 @@
 import type { EnemyDef } from '../defs';
 import { noSlots } from '../defs';
 
-/** Slow brute: lots of HP, heavy blows, guards often, launches. */
+/** Slow brute: lots of HP, heavy blows, guards often; its one arte launches. */
 export const THORNBACK: EnemyDef = {
   id: 'thornback',
   name: 'Thornback',
@@ -14,12 +14,13 @@ export const THORNBACK: EnemyDef = {
   moves: [
     { id: 'smash', name: 'Thorn Smash', inp: 'Thornback', tier: 0, s: 20, a: 5, r: 26, dmg: 110, stun: 26, kx: 6, ky: 0, tp: 0, box: [10, -104, 86, 84], next: 'smash2', lunge: 1, iron: 150 },
     { id: 'smash2', name: 'Thorn Smash II', inp: 'Thornback', tier: 0, s: 12, a: 5, r: 30, dmg: 90, stun: 26, kx: 7, ky: 0, tp: 0, box: [10, -96, 90, 80], lunge: 2, iron: 60 },
-    { id: 'heave', name: 'Root Heave', inp: 'Thornback', tier: 0, s: 24, a: 6, r: 30, dmg: 90, stun: 30, kx: 2, ky: -11, tp: 0, box: [6, -132, 72, 120], iron: 160 },
+    // Its arte: from neutral, or cancelled into after a Thorn Smash connects.
+    { id: 'heave', name: 'Root Heave', inp: 'Thornback', tier: 1, s: 24, a: 6, r: 30, dmg: 90, stun: 30, kx: 2, ky: -11, tp: 0, box: [6, -132, 72, 120], iron: 160 },
   ],
-  slots: { base: { ground: { ...noSlots(), n: 'smash', up: 'heave' }, air: noSlots() }, arte: noSlots() },
+  slots: { base: { ground: { ...noSlots(), n: 'smash' }, air: noSlots() }, arte: { ...noSlots(), n: 'heave' } },
   behaviour: {
     reaction: 16, think: [30, 60], rest: 50,
     weights: { approach: 3, attack: 4, keepAway: 0, wait: 3 },
-    preferred: 90, keepDistance: 0, guardChance: 0.45, chainChance: 0.8, retaliate: 0.6,
+    preferred: 90, keepDistance: 0, guardChance: 0.45, chainChance: 0.8, arteChance: 0.35, retaliate: 0.6,
   },
 };

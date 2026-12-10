@@ -18,6 +18,16 @@ export interface Intent {
 
 export const idleIntent = (): Intent => ({ h: 0, v: 0, guard: false, face: 0 });
 
+/**
+ * A party member on Manual or Semi-auto that nobody is controlling: with no
+ * other controller connected, it just stands there.
+ */
+export const idleController: Controller = {
+  think(_b: Battle, f: Fighter) {
+    f.intent = idleIntent();
+  },
+};
+
 /** Drives one fighter: a human on the keyboard or pad, or an AI. */
 export interface Controller {
   /** Called once per simulated frame, before the fighter acts. Writes f.intent and may queue presses. */

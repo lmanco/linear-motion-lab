@@ -4,7 +4,7 @@ import type { Fighter } from './battle/fighter';
 import { DummyController } from './control/ai/dummy';
 import { EnemyAI } from './control/ai/enemy';
 import { PartyAI } from './control/ai/party';
-import type { Controller } from './control/intent';
+import { idleController, type Controller } from './control/intent';
 import type { EnemyDef } from './data/defs';
 import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
@@ -15,7 +15,8 @@ import { SHORTCUT_DIRS } from './data/loadout';
 import { Sfx } from './engine/audio';
 import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
 import { Input } from './engine/input';
-import type { LabOptions, TrainingSettings } from './engine/types';
+import type { ControlMode, LabOptions, TrainingSettings } from './engine/types';
+import { MODE_LABEL } from './ui/menuPages';
 import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
 import { ResultsPanel } from './ui/results';
@@ -23,12 +24,14 @@ import { BattleMenu } from './ui/menu';
 import { mainPage } from './ui/menuPages';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
-const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute() };
+const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false };
 const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
+// Control mode per character. Defaults: the lead on Semi-auto, the others on Auto.
 const control = loadControl();
-const human = new HumanController(input, (f) => control[f.char.id] ?? 'manual');
+const modeOf = (id: string): ControlMode => control[id] ?? (id === roster[0]?.char ? 'semi' : 'auto');
+const human = new HumanController(input, (f) => modeOf(f.char.id));
 
 // Training room (default) or a battle (#battle). The party is every configured member whose character exists.
 const mode: 'training' | 'battle' = location.hash === '#battle' ? 'battle' : 'training';
@@ -57,8 +60,14 @@ const setup: BattleSetup =
       };
 const dummyAi = new DummyController(training);
 const controllerFor = (f: Fighter, b: Battle): Controller => {
-  if (f === b.controlled) return human;
-  if (f.team === 'party') return new PartyAI(f.uid);
+  // On Auto, party AI plays the one you control too.
+  if (f.team === 'party') {
+    // On Auto party AI plays them, even the one you control. On Manual or
+    // Semi-auto you play the one you control; the others wait for a
+    // controller that isn't there yet.
+    if (modeOf(f.char.id) === 'auto') return new PartyAI(f.uid);
+    return f === b.controlled ? human : idleController;
+  }
   const be = (f.char as EnemyDef).behaviour;
   return be ? new EnemyAI(be, f.uid) : dummyAi;
 };
@@ -108,6 +117,13 @@ const menuContext = {
   roster: roster.map((s) => ({ def: CHARACTERS[s.char], name: s.name })),
   loadout,
   saveLoadout: () => saveLoadout(loadout),
+  modeOf,
+  setMode: (id: string, m: ControlMode) => {
+    control[id] = m;
+    saveControl(control);
+    const f = game.fighters.find((p) => p.team === 'party' && p.char.id === id);
+    if (f) game.reassign(f);
+  },
   train,
 };
 
@@ -120,11 +136,6 @@ const setPaused = (v: boolean) => {
 const panel = new Panel(game, input, {
   togglePause: () => setPaused(!paused),
   reset: () => game.reset(),
-  control: () => control[game.controlled.char.id] ?? 'manual',
-  setControl: (m) => {
-    control[game.controlled.char.id] = m;
-    saveControl(control);
-  },
 });
 
 /**
@@ -149,7 +160,6 @@ function updateTargeting(dt: number): void {
 }
 
 input.onPress = () => sfx.unlock();
-input.onPadChange = (connected) => game.note(connected ? 'Gamepad connected' : 'Gamepad disconnected');
 input.attach(window, document.getElementById('touch'));
 canvas.addEventListener('pointerdown', () => {
   canvas.focus({ preventScroll: true });
@@ -178,7 +188,9 @@ function handlePresses(): void {
       case 'reset': game.reset(); break;
       case 'boxes': opt.box = !opt.box; panel.syncHitboxToggle(); break;
       case 'mute': panel.setMute(!opt.mute); break;
-      default: human.press(game, game.controlled, b);
+      default:
+        // On Auto the AI has the controls (the target button and menu still work).
+        if (modeOf(game.controlled.char.id) !== 'auto') human.press(game, game.controlled, b);
     }
   }
 }
@@ -209,7 +221,7 @@ function frame(now: number): void {
     game.update();
     stepOnce = false;
   }
-  renderer.draw(game, (f) => (f !== game.controlled ? 'AI' : (control[f.char.id] ?? 'manual') === 'semi' ? 'Semi' : 'Manual'));
+  renderer.draw(game, (f) => MODE_LABEL[modeOf(f.char.id)]);
   panel.readout();
   requestAnimationFrame(frame);
 }

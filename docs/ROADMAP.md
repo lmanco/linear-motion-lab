@@ -823,9 +823,10 @@ arte has no button of its own, and △ opens the menu (there's no switch button)
   (picking ones that reach) except those switched off for auto in the menu.
 - Artes are one set of four directions per character, the same on the ground
   and in the air (base attacks keep separate air slots). Each arte says where
-  it works: ground only (default), air only (`air: 'only'`: Falling Talon,
-  Drop Knee) or both (`air: 'also'`: Fang Wave, Palm Burst, the arcanes). A
-  press where its arte doesn't work does nothing.
+  it's done: on the ground (default; pressed in the air it doesn't come out),
+  in the air (`air: 'jump'`: Falling Talon, Drop Knee; used from the ground,
+  you hop straight up and it starts 7 frames in, `AIR_ARTE_HOP`), or either
+  (`air: 'also'`: Fang Wave, Palm Burst, the arcanes). No arte is air only.
 - Battle menu (△ / U / Enter), pauses the battle, plain DOM list pages:
   Switch character (the chosen member trades formation places with you, so
   the one you control stays first in the HUD and on a retry; in training it
@@ -837,11 +838,29 @@ arte has no button of its own, and △ opens the menu (there's no switch button)
 - Tab / L1 switching is gone; Items, Control and Strategy tabs (3.15) can join
   the menu later.
 
+### Done early: control modes, arte callouts, Root Heave
+
+- Control mode per character (the lead Semi-auto, the rest Auto by
+  default), changed at the top of their Artes page and shown in the HUD. On
+  Manual or Semi-auto the page sets arte directions and shortcuts; on Auto
+  it lists every arte in a grid to switch on or off for the AI. Auto plays
+  even the one you control; Manual or Semi-auto on someone you aren't
+  controlling leaves them idle (a second controller would drive them). The
+  HUD shows each member's mode (no KO label). The lab panel's control select
+  is gone.
+- Arte names pop in top centre as anyone uses one, replacing the last;
+  enemy artes in red. The target is just the arrow over it; enemy HP bars
+  are a lab setting, off by default. The other text notes (Counter hit,
+  Guard, Guard crush, Stance broken, Evaded, Not enough TP, gamepad
+  connected) are gone.
+- Thornback's Root Heave is an arte: from neutral, or cancelled into after a
+  Thorn Smash connects (enemy `arteChance`, 35 % when it doesn't chain).
+
 ### M6. Archer and control modes
 
 - The archer's file, with the extended projectiles (angle, pierce, volleys).
-- Manual / semi-auto / auto per character, with semi-auto approach (3.6).
-  Temporarily set from the lab panel until the menu exists.
+- Semi-auto for ranged characters (fire from where they stand). Manual /
+  semi-auto / auto and the semi-auto approach are done (see above).
 
 **Check:** Piercing Arrow hits two enemies in a row; Arc Volley lands on the
 target's area; semi-auto brawler runs in and punches a far target, stops

@@ -58,6 +58,8 @@ export interface Fighter extends Body {
   iron: number;
   /** HP ran out: on its way to KO, no longer hit or targeted. */
   dying: boolean;
+  /** Hopping up to do an air arte that was used on the ground: the arte (namespaced), its facing, and frames until it starts. */
+  hop: { move: string; face?: -1 | 1; t: number } | null;
   /** Recent damage taken, newest last (enemies use it to pick who to chase). */
   hurtBy: Hurt[];
 }
@@ -80,6 +82,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
-    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [],
+    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null,
   };
 }

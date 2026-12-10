@@ -96,5 +96,13 @@ export const PARTY_AI = {
   arcaneChance: 0.5,
   reachMargin: 16,
 };
+/**
+ * An air arte used on the ground: a straight-up hop at this fraction of the
+ * character's jump, and the arte starts this many frames into it.
+ */
+export const AIR_ARTE_HOP = { vy: 0.75, frames: 7 };
+/** How long an arte's name stays at the top of the screen (frames), and how long it takes to pop in. */
+export const CALLOUT_FRAMES = 75;
+export const CALLOUT_POP = 6;
 /** Battle starting spots: each party member after the first stands this far behind the one before. */
 export const PARTY_SPACING = 70;

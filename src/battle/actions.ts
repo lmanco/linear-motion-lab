@@ -1,6 +1,6 @@
 import type { Dir } from '../data/defs';
 import { nextOf, usableIn, type Move } from '../data/moves';
-import { BACKSTEP } from '../engine/constants';
+import { AIR_ARTE_HOP, BACKSTEP, CALLOUT_FRAMES } from '../engine/constants';
 import type { Action, ActionKind, Aim } from '../engine/types';
 import type { Battle } from './battle';
 import type { Fighter } from './fighter';
@@ -26,10 +26,11 @@ function startMove(b: Battle, f: Fighter, m: Move, face?: -1 | 1): void {
   f.mid++;
   f.tp -= m.tp;
   if (m.tier) b.sfx.play(m.tier === 2 ? 'arcane' : 'arte');
+  // Every arte's name pops in at the top, replacing the last one.
+  if (m.tier >= 1) b.callout = { text: m.name, enemy: f.team === 'enemy', f: CALLOUT_FRAMES };
   if (m.tier === 2) {
     b.zoom = 44;
     b.zoomOn = f;
-    b.note(m.name);
   }
 }
 
@@ -81,15 +82,42 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
   }
 
   const m = b.moves[id];
-  // An arte set for the ground does nothing in the air, and the other way round.
+  // A ground arte pressed in the air doesn't come out.
   if (m.tier >= 1 && !usableIn(m, f.air)) return true;
   if (f.tp < m.tp) {
-    if (mine) {
-      b.note('Not enough TP');
-      b.sfx.play('nope');
-    }
+    if (mine) b.sfx.play('nope');
+    return true;
+  }
+  if (m.tier >= 1 && m.air === 'jump' && !f.air) {
+    // An air arte from the ground: hop straight up, then do it (stepHop).
+    f.st = 'free';
+    f.mv = null;
+    f.vx = 0;
+    f.vy = f.char.motion.jumpVy * AIR_ARTE_HOP.vy;
+    f.air = true;
+    f.hop = { move: id, face: a.face, t: AIR_ARTE_HOP.frames };
+    b.sfx.play('swing');
     return true;
   }
   startMove(b, f, m, a.face);
+  return true;
+}
+
+/**
+ * A fighter hopping into an air arte: counts down, then starts it (TP is
+ * checked again then). Getting hit, or landing, calls it off. Returns true
+ * while hopping, so buffered presses wait.
+ */
+export function stepHop(b: Battle, f: Fighter): boolean {
+  const h = f.hop;
+  if (!h) return false;
+  if (f.st !== 'free' || !f.air) {
+    f.hop = null;
+    return false;
+  }
+  if (--h.t > 0) return true;
+  f.hop = null;
+  const m = b.moves[h.move];
+  if (f.tp >= m.tp) startMove(b, f, m, h.face);
   return true;
 }

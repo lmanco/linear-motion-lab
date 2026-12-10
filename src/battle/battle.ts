@@ -11,7 +11,7 @@ import type {
   ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, TrainingSettings,
 } from '../engine/types';
 import { idleIntent, type Controller } from '../control/intent';
-import { tryAct } from './actions';
+import { stepHop, tryAct } from './actions';
 import { alive, createFighter, type Fighter } from './fighter';
 import { strike } from './hits';
 import { applyHits, findHits, stepFighter, type PendingHit } from './motion';
@@ -71,7 +71,8 @@ export class Battle {
   lastCombo: Combo | null = null;
   best = 0;
   comboShow = 0;
-  message: { text: string; f: number } | null = null;
+  /** The latest arte anyone started, shown top centre until the next one replaces it. */
+  callout: { text: string; enemy: boolean; f: number } | null = null;
   particles: Particle[] = [];
   numbers: DamageNumber[] = [];
   projectiles: Projectile[] = [];
@@ -109,7 +110,7 @@ export class Battle {
     this.zoomOn = null;
     this.rng = new Rng(1);
     this.frame = 0;
-    this.message = null;
+    this.callout = null;
     this.won = null;
     this.stats = emptyStats();
     this.home.clear();
@@ -230,6 +231,13 @@ export class Battle {
     for (const f of this.fighters) if (f.target === gone.uid) f.target = this.nearestOpponent(f)?.uid ?? null;
   }
 
+  /** Gives f a fresh controller from the factory (after its control mode changed), dropping held input. */
+  reassign(f: Fighter): void {
+    f.buffer = null;
+    f.intent = idleIntent();
+    this.assign(f);
+  }
+
   /** Gives f the controller the factory picks for it now (human for the controlled fighter, AI otherwise). */
   private assign(f: Fighter): void {
     const c = this.makeController(f, this);
@@ -295,10 +303,6 @@ export class Battle {
     this.sfx.play('target');
   }
 
-  note(text: string): void {
-    this.message = { text, f: 70 };
-  }
-
   /** Records a button press in a fighter's input buffer. */
   queue(f: Fighter, act: ActionKind, dir: Aim = null, face?: -1 | 1, move?: string): void {
     f.buffer = { act, dir, t: f.clock, face, move };
@@ -360,7 +364,7 @@ export class Battle {
       this.stepIntro();
       this.updateEffects();
       this.tickPhase();
-      if (this.message && --this.message.f <= 0) this.message = null;
+      if (this.callout && --this.callout.f <= 0) this.callout = null;
       return;
     }
     // Fighters in their own hitstop sit this frame out (their buffered presses wait with them).
@@ -375,6 +379,7 @@ export class Battle {
     if (this.acting) for (const f of active) this.controllers.get(f.uid)?.think(this, f);
     if (this.acting) for (const f of active) {
       if (f.buffer && f.clock - f.buffer.t > BUFFER_FRAMES) f.buffer = null;
+      if (stepHop(this, f)) continue;
       if (f.buffer && tryAct(this, f, f.buffer)) f.buffer = null;
     }
     for (const f of active) stepFighter(this, f);
@@ -394,7 +399,7 @@ export class Battle {
     this.checkOutcome();
     this.tickPhase();
     if (this.zoom > 0) this.zoom--;
-    if (this.message && --this.message.f <= 0) this.message = null;
+    if (this.callout && --this.callout.f <= 0) this.callout = null;
     if (this.comboShow > 0) this.comboShow--;
     this.shake *= 0.85;
   }
