@@ -1,5 +1,5 @@
 import type { Dir } from '../data/defs';
-import { nextOf, type Move } from '../data/moves';
+import { nextOf, usableIn, type Move } from '../data/moves';
 import { BACKSTEP } from '../engine/constants';
 import type { Action, ActionKind, Aim } from '../engine/types';
 import type { Battle } from './battle';
@@ -7,10 +7,8 @@ import type { Fighter } from './fighter';
 
 /** The move id f's slots give for an action and direction, or null if the slot is empty. */
 export function pick(f: Fighter, act: ActionKind, dir: Aim): string | null {
-  const set = f.air ? f.slots.air : f.slots.ground;
-  if (act === 'arc') return set.arcane;
   const d: Dir = dir ?? 'n';
-  const slots = act === 'atk' ? set.base : set.arte;
+  const slots = act === 'atk' ? f.slots.base[f.air ? 'air' : 'ground'] : f.slots.arte;
   return slots[d] ?? slots.n;
 }
 
@@ -68,7 +66,7 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
       if (!next) return false;
       id = next;
     } else {
-      id = pick(f, a.act, a.dir);
+      id = a.move ?? pick(f, a.act, a.dir);
       if (!id) return true;
       const t = b.moves[id];
       // Up a tier (base attack → base arte → arcane arte), or with free chaining any arte into a different arte.
@@ -76,13 +74,15 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
       if (t.tier <= cur.tier && !free) return false;
     }
   } else if (f.st === 'free' || f.st === 'guard') {
-    id = pick(f, a.act, a.dir);
+    id = a.move ?? pick(f, a.act, a.dir);
     if (!id) return true;
   } else {
     return false;
   }
 
   const m = b.moves[id];
+  // An arte set for the ground does nothing in the air, and the other way round.
+  if (m.tier >= 1 && !usableIn(m, f.air)) return true;
   if (f.tp < m.tp) {
     if (mine) {
       b.note('Not enough TP');

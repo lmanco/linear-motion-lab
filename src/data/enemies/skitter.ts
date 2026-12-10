@@ -16,10 +16,7 @@ export const SKITTER: EnemyDef = {
     { id: 'jab2', name: 'Skitter Jab II', inp: 'Skitter', tier: 0, s: 8, a: 3, r: 16, dmg: 40, stun: 18, kx: 3.5, ky: 0, tp: 0, box: [8, -62, 56, 30] },
     { id: 'dart', name: 'Dart', inp: 'Skitter', tier: 0, s: 12, a: 8, r: 20, dmg: 50, stun: 20, kx: 3, ky: 0, tp: 0, box: [8, -62, 48, 34], self: [9, 0], hold: true },
   ],
-  slots: {
-    ground: { base: { ...noSlots(), n: 'jab', side: 'dart' }, arte: noSlots(), arcane: null },
-    air: { base: noSlots(), arte: noSlots(), arcane: null },
-  },
+  slots: { base: { ground: { ...noSlots(), n: 'jab', side: 'dart' }, air: noSlots() }, arte: noSlots() },
   behaviour: {
     reaction: 10, think: [24, 48], rest: 40,
     weights: { approach: 3, attack: 3, keepAway: 3, wait: 3 },

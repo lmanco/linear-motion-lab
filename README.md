@@ -8,7 +8,7 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 
 ## What's in it
 
-- Directional base attacks (neutral, up, down, side) whose chains branch on the held direction, five base artes on the ground and in the air, and an arcane arte
+- Directional base attacks (neutral, up, down, side) whose chains branch on the held direction, base artes and an arcane arte per character, assigned to arte directions or shortcuts
 - Tier cancels: base attack → base arte → arcane arte, on hit by default; arcane artes also work from neutral; a lab toggle allows free arte-to-arte chaining
 - Committed jumps (guard + up): up-back, straight up or up-forward, no steering in the air
 - An eight-frame input buffer, hitstop scaled to damage, screen shake, launchers and juggles with gravity that grows with combo length, knockdowns
@@ -17,7 +17,8 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; party KO, and a small end-of-battle panel (won or lost, time, max combo) with retry
 - Enemies can fight back: hitstun shrinks over a long combo (from the 5th hit), opening gaps they guard or hit back through, and heavy enemy moves have ironstance (they absorb hits until the damage breaks the stance; a steel outline shows it)
 - A party of two: Aldren (sword) and Pell (brawler, fast fists, more TP per hit). The one you don't control fights on its own (chains, cancels into artes and arcanes, follows your target); switch any time, even mid-combo
-- Semi-auto control (set in Lab settings): attack, arte and arcane presses face the target and run to it when it's out of reach
+- A battle menu (pauses the fight): switch who you control (they trade places in the formation), and per character: the artes on each direction, four shortcuts to any party member's artes (using an ally's tells them to do it), and which artes party AI may use (it can use all of them otherwise)
+- Semi-auto control (set in Lab settings): attack, arte and shortcut presses face the target and run to it when it's out of reach
 - Hitstop per fighter: only the attacker and defender freeze, except for arcane artes
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
 - Keyboard, gamepad and touch controls, all rebindable
@@ -31,12 +32,12 @@ Made for a PlayStation-style gamepad; any standard pad works with the same butto
 | Move | A / D or arrows | Left stick or d-pad |
 | Base attack (chain ×3; up, down or side changes it) | J | ✕ |
 | Base arte (neutral, up, down or side) | K | ○ |
-| Arcane arte | U | △ |
+| Battle menu | U or Enter | △ |
+| Shortcuts ↑ → ↓ ← (default ↑: your character's arcane) | 1 2 3 4 | Right stick |
 | Guard / backstep | L, then tap backward | □, then tap backward |
 | Jump (add a side for forward or back) | L + W | □ + up |
 | Target: tap for the next one; hold to pause and pick with left / right | Space | R1 |
 | Pause / step / reset | P / O / R | Options pauses |
-| Switch character (in training: who you train with) | Tab | L1 |
 | Mute (also the Sound button above the arena) | M | |
 | Hitboxes | H | |
 

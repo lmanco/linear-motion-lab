@@ -2,6 +2,8 @@ import { EDITABLE, minFor, type Move, type MoveTable } from './moves';
 import { ALL_DEFAULT_MOVES } from './roster';
 import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/input';
 import type { ControlMode } from '../engine/types';
+import type { CharacterDef } from './defs';
+import { mergeLoadout, type Loadout } from './loadout';
 
 const KEY = 'lml-moves';
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -151,6 +153,35 @@ export function loadTrainee(): number {
 export function saveTrainee(i: number): void {
   try {
     localStorage.setItem(TRAINEE_KEY, String(i));
+  } catch {
+    /* ignore */
+  }
+}
+
+const LOADOUT_KEY = 'lml-loadout';
+
+/** The saved arte slots and shortcuts, merged over the defaults for these characters (first is the lead). */
+export function loadLoadout(party: CharacterDef[]): Loadout {
+  let saved: unknown = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(LOADOUT_KEY) ?? 'null');
+  } catch {
+    /* storage unavailable or corrupt: defaults */
+  }
+  return mergeLoadout(saved, party);
+}
+
+export function saveLoadout(l: Loadout): void {
+  try {
+    localStorage.setItem(LOADOUT_KEY, JSON.stringify(l));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearLoadout(): void {
+  try {
+    localStorage.removeItem(LOADOUT_KEY);
   } catch {
     /* ignore */
   }

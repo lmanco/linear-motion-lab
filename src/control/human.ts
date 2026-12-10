@@ -7,16 +7,17 @@ import type { Btn, Input } from '../engine/input';
 import type { ActionKind, Aim, ControlMode } from '../engine/types';
 import type { Controller } from './intent';
 
-/** A semi-auto press waiting to get in range: the action, its direction, and frames left. */
+/** A semi-auto press waiting to get in range: the action, its direction, a shortcut's arte if any, and frames left. */
 interface Approach {
   act: ActionKind;
   dir: Aim;
+  move?: string;
   t: number;
 }
 
 /**
  * Keyboard, gamepad and touch, through the bindings in Input.
- * Manual: everything is yours. Semi-auto: attack, arte and arcane presses
+ * Manual: everything is yours. Semi-auto: attack, arte and shortcut presses
  * face the target, and from neutral run to it first when it's out of the
  * move's reach; moving, guarding or jumping calls the run off.
  */
@@ -46,7 +47,6 @@ export class HumanController implements Controller {
     switch (btn) {
       case 'atk': this.attack(b, f, 'atk', i.aim()); break;
       case 'arte': this.attack(b, f, 'arte', i.aim()); break;
-      case 'arc': this.attack(b, f, 'arc', null); break;
       // Jump is pressing up while guarding. Pressing guard with up already held just guards.
       case 'up': if (i.held('guard')) this.jump(b, f); break;
       case 'guard': this.approach = null; break;
@@ -62,19 +62,24 @@ export class HumanController implements Controller {
     }
   }
 
-  private attack(b: Battle, f: Fighter, act: ActionKind, dir: Aim): void {
+  /** A shortcut for the character you control: that arte, like an arte press. */
+  shortcut(b: Battle, f: Fighter, move: string): void {
+    this.attack(b, f, 'arte', null, move);
+  }
+
+  private attack(b: Battle, f: Fighter, act: ActionKind, dir: Aim, move?: string): void {
     this.approach = null;
     const t = this.modeOf(f) === 'semi' ? b.targetOf(f) : undefined;
     if (!t) {
-      b.queue(f, act, dir);
+      b.queue(f, act, dir, undefined, move);
       return;
     }
     const neutral = (f.st === 'free' || f.st === 'guard') && !f.air;
-    if (neutral && !this.inReach(b, f, act, dir)) {
-      this.approach = { act, dir, t: SEMI_APPROACH_FRAMES };
+    if (neutral && !this.inReach(b, f, act, dir, move)) {
+      this.approach = { act, dir, move, t: SEMI_APPROACH_FRAMES };
       return;
     }
-    b.queue(f, act, dir, t.x >= f.x ? 1 : -1);
+    b.queue(f, act, dir, t.x >= f.x ? 1 : -1, move);
   }
 
   /** Semi-auto: run toward the target, and fire the pressed move once it's in reach. */
@@ -86,9 +91,9 @@ export class HumanController implements Controller {
       return;
     }
     const face = t.x >= f.x ? 1 : -1;
-    if (this.inReach(b, f, a.act, a.dir)) {
+    if (this.inReach(b, f, a.act, a.dir, a.move)) {
       this.approach = null;
-      b.queue(f, a.act, a.dir, face);
+      b.queue(f, a.act, a.dir, face, a.move);
       return;
     }
     f.intent.h = face;
@@ -96,9 +101,9 @@ export class HumanController implements Controller {
   }
 
   /** Close enough to fire: a margin inside the move's reach (but never closer than bodies can stand). */
-  private inReach(b: Battle, f: Fighter, act: ActionKind, dir: Aim): boolean {
+  private inReach(b: Battle, f: Fighter, act: ActionKind, dir: Aim, move?: string): boolean {
     const t = b.targetOf(f);
-    const id = pick(f, act, dir);
+    const id = move ?? pick(f, act, dir);
     if (!t || !id) return true;
     return Math.abs(t.x - f.x) <= Math.max(BODY_GAP + 4, reachOf(b.moves[id]) - SEMI_REACH_MARGIN);
   }

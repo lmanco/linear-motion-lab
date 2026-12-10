@@ -28,24 +28,19 @@ export const BRAWLER: CharacterDef = {
     { id: 'air2', name: 'Air Hook', inp: 'Attack ×2 in air', tier: 0, s: 4, a: 3, r: 12, dmg: 30, stun: 24, kx: 1.5, ky: -3, tp: 0, box: [6, -88, 54, 54], hang: true, sw: [-0.3, 0] },
     { id: 'stomp', name: 'Stomp', inp: '↓ Attack in air', tier: 0, s: 4, a: 4, r: 12, dmg: 32, stun: 24, kx: 1, ky: -2, tp: 0, box: [0, -50, 52, 56], hang: true, sw: [1.2, 1.2] },
     // Base artes
-    { id: 'palm', name: 'Palm Burst', inp: 'Arte', tier: 1, s: 8, a: 3, r: 18, dmg: 70, stun: 28, kx: 7, ky: 0, tp: 8, box: [10, -92, 66, 66], hang: true, sw: [0, 0] },
+    { id: 'palm', name: 'Palm Burst', inp: 'Arte', tier: 1, s: 8, a: 3, r: 18, dmg: 70, stun: 28, kx: 7, ky: 0, tp: 8, box: [10, -92, 66, 66], hang: true, air: 'also', sw: [0, 0] },
     { id: 'knee', name: 'Rising Knee', inp: '↑ Arte', tier: 1, s: 6, a: 8, r: 20, dmg: 75, stun: 32, kx: 1, ky: -13, tp: 10, box: [2, -120, 50, 110], self: [2, -10], sw: [-1.2, -1.2] },
     { id: 'sweep', name: 'Sweep Kick', inp: '↓ Arte', tier: 1, s: 8, a: 4, r: 18, dmg: 65, stun: 26, kx: 3, ky: 0, tp: 10, box: [8, -30, 82, 30], knock: true, sw: [1, 1] },
     { id: 'elbow', name: 'Dash Elbow', inp: '→ Arte', tier: 1, s: 7, a: 10, r: 16, dmg: 60, stun: 26, kx: 4, ky: 0, tp: 10, box: [12, -82, 46, 40], self: [11, 0], hold: true, sw: [-0.2, -0.2] },
-    { id: 'dropKnee', name: 'Drop Knee', inp: '↓ Arte in air', tier: 1, s: 5, a: 24, r: 14, dmg: 65, stun: 30, kx: 2, ky: -5, tp: 10, box: [-4, -52, 56, 58], self: [5, 13], land: true, sw: [1.1, 1.1] },
+    { id: 'dropKnee', name: 'Drop Knee', inp: '↓ Arte in air', tier: 1, s: 5, a: 24, r: 14, dmg: 65, stun: 30, kx: 2, ky: -5, tp: 10, box: [-4, -52, 56, 58], self: [5, 13], land: true, air: 'only', sw: [1.1, 1.1] },
     // Arcane arte: a flurry that ends in a launching blow.
-    { id: 'sparrows', name: 'Thousand Sparrows', inp: 'Arcane', tier: 2, s: 10, a: 30, r: 26, dmg: 24, stun: 28, kx: 1, ky: 0, tp: 20, box: [8, -112, 92, 102], every: 3, fin: [7, -10], crush: true, hang: true, sw: [0, 0] },
+    { id: 'sparrows', name: 'Thousand Sparrows', inp: 'Arcane', tier: 2, s: 10, a: 30, r: 26, dmg: 24, stun: 28, kx: 1, ky: 0, tp: 20, box: [8, -112, 92, 102], every: 3, fin: [7, -10], crush: true, hang: true, air: 'also', sw: [0, 0] },
   ],
   slots: {
-    ground: {
-      base: { n: 'jab1', up: 'upper', down: 'lowKick', side: 'dashPunch' },
-      arte: { n: 'palm', up: 'knee', down: 'sweep', side: 'elbow' },
-      arcane: 'sparrows',
+    base: {
+      ground: { n: 'jab1', up: 'upper', down: 'lowKick', side: 'dashPunch' },
+      air: { ...noSlots(), n: 'air1', down: 'stomp' },
     },
-    air: {
-      base: { ...noSlots(), n: 'air1', down: 'stomp' },
-      arte: { ...noSlots(), n: 'palm', down: 'dropKnee' },
-      arcane: 'sparrows',
-    },
+    arte: { n: 'palm', up: 'knee', down: 'sweep', side: 'elbow' },
   },
 };

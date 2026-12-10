@@ -1,4 +1,4 @@
-import type { CharacterDef, EnemyDef, Slots } from '../data/defs';
+import type { CharacterDef, DirSlots, EnemyDef, Slots } from '../data/defs';
 import type { Move } from '../data/moves';
 import { GROUND_Y } from '../engine/constants';
 import type { Action, Body, Team } from '../engine/types';
@@ -68,12 +68,8 @@ export const alive = (f: Fighter): boolean => !f.dying && f.st !== 'ko';
 /** Copies a def's slot table with namespaced move ids. */
 function namespaceSlots(def: CharacterDef): Slots {
   const ns = (id: string | null) => (id ? `${def.id}.${id}` : null);
-  const set = (s: Slots['ground']) => ({
-    base: { n: ns(s.base.n), up: ns(s.base.up), down: ns(s.base.down), side: ns(s.base.side) },
-    arte: { n: ns(s.arte.n), up: ns(s.arte.up), down: ns(s.arte.down), side: ns(s.arte.side) },
-    arcane: ns(s.arcane),
-  });
-  return { ground: set(def.slots.ground), air: set(def.slots.air) };
+  const dirs = (s: DirSlots): DirSlots => ({ n: ns(s.n), up: ns(s.up), down: ns(s.down), side: ns(s.side) });
+  return { base: { ground: dirs(def.slots.base.ground), air: dirs(def.slots.base.air) }, arte: dirs(def.slots.arte) };
 }
 
 export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: Team, name: string, x: number): Fighter {

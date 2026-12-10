@@ -70,6 +70,12 @@ export interface Move {
    * and costs that much; a bigger one breaks the stance and staggers.
    */
   iron?: number;
+  /**
+   * Where an arte works: on the ground only (default), in the air only
+   * ('only'), or both ('also'). A slot or shortcut pressed where its arte
+   * doesn't work does nothing. Base attacks have separate air slots instead.
+   */
+  air?: 'only' | 'also';
   /** Hitstop on hit, overriding the damage-scaled default. */
   stop?: number;
   /** Blockstun on the guarding target; default 60 % of stun. 0 leaves it free to act. */
@@ -109,6 +115,9 @@ export function reachOf(m: Move): number {
   const dash = m.self && m.hold ? m.self[0] * m.a : m.self ? m.self[0] * 4 : 0;
   return box + lunge + dash + 20;
 }
+
+/** Whether an arte can be used on the ground (air false) or in the air. */
+export const usableIn = (m: Move, air: boolean): boolean => (air ? !!m.air : m.air !== 'only');
 
 export type Phase = 's' | 'a' | 'r';
 export const phaseOf = (m: Move, f: number): Phase => (f <= m.s ? 's' : f <= m.s + m.a ? 'a' : 'r');

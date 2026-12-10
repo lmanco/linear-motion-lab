@@ -3,7 +3,8 @@ import type { Aim } from './types';
 /** Logical buttons. Keys and gamepad buttons are bound to these, never read directly. */
 export type Btn =
   | 'left' | 'right' | 'up' | 'down'
-  | 'atk' | 'arte' | 'arc' | 'guard' | 'target' | 'switch'
+  | 'atk' | 'arte' | 'guard' | 'target' | 'menu'
+  | 'scUp' | 'scRight' | 'scDown' | 'scLeft'
   | 'pause' | 'step' | 'reset' | 'boxes' | 'mute';
 
 export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
@@ -13,10 +14,13 @@ export const BUTTONS: readonly { id: Btn; label: string; lab?: true }[] = [
   { id: 'down', label: 'Down' },
   { id: 'atk', label: 'Base attack' },
   { id: 'arte', label: 'Arte' },
-  { id: 'arc', label: 'Arcane arte' },
   { id: 'guard', label: 'Guard (+ up: jump)' },
   { id: 'target', label: 'Target (tap: next; hold: pick with ← →)' },
-  { id: 'switch', label: 'Switch character' },
+  { id: 'menu', label: 'Battle menu' },
+  { id: 'scUp', label: 'Shortcut ↑ (right stick ↑)' },
+  { id: 'scRight', label: 'Shortcut → (right stick →)' },
+  { id: 'scDown', label: 'Shortcut ↓ (right stick ↓)' },
+  { id: 'scLeft', label: 'Shortcut ← (right stick ←)' },
   { id: 'pause', label: 'Pause', lab: true },
   { id: 'step', label: 'Frame step', lab: true },
   { id: 'reset', label: 'Reset', lab: true },
@@ -56,12 +60,15 @@ export const keyName = (code: string): string =>
 export const defaultBindings = (): Bindings => ({
   keys: {
     left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'],
-    atk: ['KeyJ', ''], arte: ['KeyK', ''], arc: ['KeyU', ''], guard: ['KeyL', ''], target: ['Space', ''], switch: ['Tab', ''],
+    atk: ['KeyJ', ''], arte: ['KeyK', ''], guard: ['KeyL', ''], target: ['Space', ''], menu: ['KeyU', 'Enter'],
+    scUp: ['Digit1', ''], scRight: ['Digit2', ''], scDown: ['Digit3', ''], scLeft: ['Digit4', ''],
     pause: ['KeyP', ''], step: ['KeyO', ''], reset: ['KeyR', ''], boxes: ['KeyH', ''], mute: ['KeyM', ''],
   },
   pad: {
     left: 14, right: 15, up: 12, down: 13,
-    atk: 0, arte: 1, arc: 3, guard: 2, target: 5, switch: 4,
+    atk: 0, arte: 1, guard: 2, target: 5, menu: 3,
+    // Shortcuts come from the right stick; a pad button can be bound to them too.
+    scUp: -1, scRight: -1, scDown: -1, scLeft: -1,
     pause: 9, step: -1, reset: -1, boxes: -1, mute: -1,
   },
 });
@@ -70,6 +77,8 @@ export const defaultBindings = (): Bindings => ({
 const STICK_DEADZONE = 0.35;
 /** Share of the stick direction needed on an axis to count as pressed (0.4 gives clean diagonals). */
 const STICK_AXIS = 0.4;
+/** The right stick fires a shortcut past this, in its strongest direction. */
+const RIGHT_STICK = 0.6;
 /** Analog buttons and triggers count as pressed past this value. */
 const BUTTON_THRESHOLD = 0.5;
 
@@ -234,6 +243,11 @@ export class Input {
       if (ay / mag < -STICK_AXIS) next.add('up');
       if (ay / mag > STICK_AXIS) next.add('down');
     }
+    // Right stick: one shortcut, by its strongest direction.
+    const rx = g.axes[2] ?? 0;
+    const ry = g.axes[3] ?? 0;
+    if (Math.hypot(rx, ry) > RIGHT_STICK)
+      next.add(Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 'scRight' : 'scLeft') : ry > 0 ? 'scDown' : 'scUp');
     if (next.size && !this.pad.size) this.onPress();
     for (const b of next) if (!this.pad.has(b)) this.taps.add(b);
     this.pad = next;

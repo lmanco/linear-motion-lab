@@ -15,7 +15,7 @@
 <nav class="modes" aria-label="Mode"><a href="#training" data-mode="training">Training</a><a href="#battle" data-mode="battle">Battle</a><button id="bMute" class="mute" aria-pressed="false" title="Mute (M)">Sound on</button></nav></div>
 
 <div class="arena" id="arena"><canvas id="cv" tabindex="0" aria-label="Battle arena"></canvas><div class="pz">Paused. <kbd>P</kbd> resumes, <kbd>O</kbd> steps one frame</div></div>
-<div class="touch" id="touch"><div class="pad"><button data-b="up" aria-label="Up">↑</button><button data-b="left" aria-label="Left">←</button><button data-b="down" aria-label="Down">↓</button><button data-b="right" aria-label="Right">→</button></div><div class="btns"><button data-b="guard">Guard</button><button data-b="atk">Attack</button><button data-b="arte">Arte</button><button data-b="arc">Arcane</button><button data-b="target">Target</button><button data-b="pause">Pause</button></div></div>
+<div class="touch" id="touch"><div class="pad"><button data-b="up" aria-label="Up">↑</button><button data-b="left" aria-label="Left">←</button><button data-b="down" aria-label="Down">↓</button><button data-b="right" aria-label="Right">→</button></div><div class="btns"><button data-b="guard">Guard</button><button data-b="atk">Attack</button><button data-b="arte">Arte</button><button data-b="menu">Menu</button><button data-b="target">Target</button><button data-b="pause">Pause</button></div></div>
 
 <div class="grid">
 <section class="card"><h2>Readout</h2>
@@ -24,7 +24,7 @@
 </section>
 <section class="card"><h2>Controls</h2>
 <table class="binds"><thead><tr><th>Action</th><th colspan="2">Keyboard</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
-<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes work from neutral too. In a battle, tap target for the next enemy, or hold it to pause and pick one with left and right. Semi-auto control (Lab settings) turns your attacks toward the target and runs you to it. Switch character changes who you control in a battle, and who you train with here.</p>
+<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes are artes too: put them on an arte direction or a shortcut from the menu (each character's shortcut ↑ starts as their arcane). In a battle, tap target for the next enemy, or hold it to pause and pick one with left and right. Semi-auto control (Lab settings) turns your attacks toward the target and runs you to it. The menu (U) switches who you control in a battle, or who you train with here, and sets each character's artes, shortcuts and which artes the AI uses.</p>
 <div class="row"><button id="bBinds">Reset controls</button></div>
 </section>
 <section class="card"><h2>Lab settings</h2>
@@ -42,7 +42,7 @@
 <p class="padst" id="padSt">No gamepad yet. Connect one and press any button.</p>
 <p class="note" id="padWarn" hidden>This pad doesn't use the standard mapping, so buttons may be in odd places. Rebind them in Controls.</p>
 <dl class="ro"><dt>Held</dt><dd id="padHeld">—</dd><dt>Stick</dt><dd id="padAxes">—</dd></dl>
-<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ arcane, □ guard (□ + up jumps), R1 target (tap: next, hold: pick), L1 switch character, Options pause. Any standard pad works with the same button positions.</p>
+<p class="note">Laid out for a PlayStation-style pad: ✕ attack, ○ arte, △ menu, □ guard (□ + up jumps), R1 target (tap: next, hold: pick), right stick shortcuts, Options pause. Any standard pad works with the same button positions.</p>
 </section>
 </div>
 

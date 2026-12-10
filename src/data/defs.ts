@@ -5,15 +5,15 @@ export type Dir = 'n' | 'up' | 'down' | 'side';
 /** A local move id per direction; null falls back to neutral. */
 export type DirSlots = Record<Dir, string | null>;
 
-export interface SlotSet {
-  base: DirSlots;
-  arte: DirSlots;
-  arcane: string | null;
-}
-
+/**
+ * What each input fires, per direction. Base attacks differ on the ground and
+ * in the air; artes are one set used in both (each arte's `air` says where
+ * it works). Arcane artes are artes like any other: they go in an arte slot or
+ * on a shortcut (data/loadout.ts). The arte set here is the default layout.
+ */
 export interface Slots {
-  ground: SlotSet;
-  air: SlotSet;
+  base: { ground: DirSlots; air: DirSlots };
+  arte: DirSlots;
 }
 
 /** Battle stats. 100 is the baseline for every one but the pools. */

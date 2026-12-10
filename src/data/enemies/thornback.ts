@@ -16,10 +16,7 @@ export const THORNBACK: EnemyDef = {
     { id: 'smash2', name: 'Thorn Smash II', inp: 'Thornback', tier: 0, s: 12, a: 5, r: 30, dmg: 90, stun: 26, kx: 7, ky: 0, tp: 0, box: [10, -96, 90, 80], lunge: 2, iron: 60 },
     { id: 'heave', name: 'Root Heave', inp: 'Thornback', tier: 0, s: 24, a: 6, r: 30, dmg: 90, stun: 30, kx: 2, ky: -11, tp: 0, box: [6, -132, 72, 120], iron: 160 },
   ],
-  slots: {
-    ground: { base: { ...noSlots(), n: 'smash', up: 'heave' }, arte: noSlots(), arcane: null },
-    air: { base: noSlots(), arte: noSlots(), arcane: null },
-  },
+  slots: { base: { ground: { ...noSlots(), n: 'smash', up: 'heave' }, air: noSlots() }, arte: noSlots() },
   behaviour: {
     reaction: 16, think: [30, 60], rest: 50,
     weights: { approach: 3, attack: 4, keepAway: 0, wait: 3 },

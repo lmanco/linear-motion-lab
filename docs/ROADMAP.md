@@ -560,11 +560,11 @@ and bindings are saved in the browser.
 | Move | A / D or arrows | Left stick or d-pad |
 | Base attack | J | ✕ |
 | Arte (neutral, ↑, ↓, ← / →) | K + direction | ○ + direction |
-| Arcane arte | U | △ |
+| Battle menu | U or Enter | △ |
+| Shortcuts ↑ → ↓ ← | 1 2 3 4 | Right stick |
 | Guard / backstep | L, then tap away | □, then tap away |
 | Jump | L + W (guard + up) | □ + up |
 | Target (tap: next; hold: pause and pick) | Space | R1 |
-| Switch character | Tab | L1 |
 | Battle menu | Esc or Enter | Options |
 | Lab pause / step / reset / hitboxes | P / O / R / H | Touchpad pauses; others unbound |
 
@@ -804,6 +804,38 @@ member along the bottom (name, Manual / Semi / AI, HP, TP, outline on the one
 you control, greyed when KO'd); the old top-left bars are gone. The move table
 has a character picker and follows switches. Pell is teal so he doesn't read
 as the clay dummy.
+
+### Done early: battle menu, arte slots and shortcuts
+
+Asked for before more characters. Corrects two assumptions above: the arcane
+arte has no button of its own, and △ opens the menu (there's no switch button).
+
+- Everything is set per character, and the slots and shortcuts apply while
+  you control that character.
+- Arcanes are artes: they go in an arte direction or on a shortcut. The
+  default direction layout keeps each character's four base artes; each
+  character's shortcut ↑ starts on their own arcane.
+- Shortcuts: right stick ↑ → ↓ ← (keys 1–4), each any party member's arte.
+  Your own character does it like an arte press (semi-auto runs in first);
+  an ally gets an order: it closes in if needed and fires as soon as its
+  state or the cancel rules allow, giving up after 180 frames.
+- Party AI ignores the slots: it may use any of the character's artes
+  (picking ones that reach) except those switched off for auto in the menu.
+- Artes are one set of four directions per character, the same on the ground
+  and in the air (base attacks keep separate air slots). Each arte says where
+  it works: ground only (default), air only (`air: 'only'`: Falling Talon,
+  Drop Knee) or both (`air: 'also'`: Fang Wave, Palm Burst, the arcanes). A
+  press where its arte doesn't work does nothing.
+- Battle menu (△ / U / Enter), pauses the battle, plain DOM list pages:
+  Switch character (the chosen member trades formation places with you, so
+  the one you control stays first in the HUD and on a retry; in training it
+  picks who you train with), Artes (per member: the four arte directions, the four shortcuts, and
+  which artes auto may use). Attack picks, arte goes back, menu closes; going
+  back returns to the item you came from.
+- Saved in `localStorage` (`lml-loadout`), merged over defaults and checked
+  against the roster.
+- Tab / L1 switching is gone; Items, Control and Strategy tabs (3.15) can join
+  the menu later.
 
 ### M6. Archer and control modes
 

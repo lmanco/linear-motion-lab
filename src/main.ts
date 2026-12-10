@@ -10,7 +10,8 @@ import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadControl, loadMoves, loadMute, loadTrainee, saveControl, saveTrainee } from './data/storage';
+import { loadBindings, loadControl, loadLoadout, loadMoves, loadMute, loadTrainee, saveControl, saveLoadout, saveTrainee } from './data/storage';
+import { SHORTCUT_DIRS } from './data/loadout';
 import { Sfx } from './engine/audio';
 import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
 import { Input } from './engine/input';
@@ -18,6 +19,8 @@ import type { LabOptions, TrainingSettings } from './engine/types';
 import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
 import { ResultsPanel } from './ui/results';
+import { BattleMenu } from './ui/menu';
+import { mainPage } from './ui/menuPages';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute() };
@@ -33,6 +36,8 @@ const roster = partyConfig().filter((s) => CHARACTERS[s.char]);
 const encounter = ENCOUNTERS[0];
 // Training is one member at a time (the switch button changes who).
 let trainee = Math.min(loadTrainee(), roster.length - 1);
+// Arte slots and shortcuts, for every configured member (first is the lead).
+const loadout = loadLoadout(roster.map((s) => CHARACTERS[s.char]));
 const trainingParty = () => [{ char: CHARACTERS[roster[trainee].char], name: roster[trainee].name, x: 330 }];
 const setup: BattleSetup =
   mode === 'training'
@@ -41,12 +46,14 @@ const setup: BattleSetup =
         enemies: [{ char: ENEMIES.dummy, x: 600 }],
         training: true,
         stage: TRAINING_STAGE,
+        loadout,
       }
     : {
         party: roster.map((s, i) => ({ char: CHARACTERS[s.char], name: s.name, x: encounter.partyX - i * PARTY_SPACING })),
         enemies: encounter.enemies.map((e) => ({ char: ENEMIES[e.char], x: e.x })),
         training: false,
         stage: encounter.stage,
+        loadout,
       };
 const dummyAi = new DummyController(training);
 const controllerFor = (f: Fighter, b: Battle): Controller => {
@@ -56,17 +63,30 @@ const controllerFor = (f: Fighter, b: Battle): Controller => {
   return be ? new EnemyAI(be, f.uid) : dummyAi;
 };
 
-/** The switch button: the next party member in a battle; in training, the next character to train with. */
-function switchCharacter(): void {
-  if (!game.isTraining) {
-    if (game.acting) game.switchControl();
-    return;
-  }
-  if (roster.length < 2) return;
-  trainee = (trainee + 1) % roster.length;
+/** Training: train with roster member i. */
+function train(i: number): void {
+  trainee = i;
   saveTrainee(trainee);
   setup.party = trainingParty();
   game.reset();
+}
+
+/**
+ * A shortcut (right stick or 1–4): its arte for the character it names. Your
+ * own character does it like an arte press; an ally is ordered to do it.
+ */
+function useShortcut(k: number): void {
+  // The shortcuts of whoever you're controlling.
+  const sc = loadout.shortcuts[game.controlled.char.id]?.[k];
+  if (!sc || !game.acting) return;
+  const f = game.fighters.find((p) => p.team === 'party' && p.char.id === sc.char);
+  if (!f || f.st === 'ko' || f.dying) return;
+  const move = `${sc.char}.${sc.move}`;
+  if (f === game.controlled) human.shortcut(game, f, move);
+  else {
+    const c = game.controllerOf(f);
+    if (c instanceof PartyAI) c.order(move);
+  }
 }
 const game = new Battle(loadMoves(), opt, training, sfx, setup, controllerFor);
 document.body.dataset.mode = mode;
@@ -79,6 +99,17 @@ const results = new ResultsPanel(document.getElementById('arena')!, () => {
   game.reset();
   canvas.focus({ preventScroll: true });
 });
+
+const menu = new BattleMenu(document.getElementById('arena')!);
+menu.onClose = () => canvas.focus({ preventScroll: true });
+const menuContext = {
+  game,
+  menu,
+  roster: roster.map((s) => ({ def: CHARACTERS[s.char], name: s.name })),
+  loadout,
+  saveLoadout: () => saveLoadout(loadout),
+  train,
+};
 
 let paused = false;
 let stepOnce = false;
@@ -129,6 +160,7 @@ canvas.addEventListener('pointerdown', () => {
 function handlePresses(): void {
   for (const b of input.poll()) {
     if (results.press(b)) continue;
+    if (menu.press(b)) continue;
     if (game.picking) {
       // Picking a target: left and right move it, everything else waits.
       if (b === 'left' || b === 'right') game.cycleTarget(game.controlled, b === 'left' ? -1 : 1);
@@ -137,7 +169,10 @@ function handlePresses(): void {
     }
     switch (b) {
       case 'target': targetHeld = 0; break;
-      case 'switch': switchCharacter(); break;
+      case 'menu': if (game.acting) menu.show(mainPage(menuContext)); break;
+      case 'scUp': case 'scRight': case 'scDown': case 'scLeft':
+        useShortcut(SHORTCUT_DIRS.indexOf(b.slice(2).toLowerCase() as (typeof SHORTCUT_DIRS)[number]));
+        break;
       case 'pause': setPaused(!paused); break;
       case 'step': if (paused) stepOnce = true; break;
       case 'reset': game.reset(); break;
@@ -159,8 +194,8 @@ function frame(now: number): void {
   // The results panel opens when the battle ends, and closes if the battle is reset from the lab panel.
   if (game.phase === 'results' && !results.open) results.show(game.won === true, game.stats);
   else if (game.phase !== 'results' && results.open) results.hide();
-  if (game.picking) {
-    // The battle waits while a target is picked.
+  if (game.picking || menu.open) {
+    // The battle waits while a target is picked or the menu is open.
     acc = 0;
   } else if (!paused) {
     acc += dt * (opt.slow ? 0.5 : 1);

@@ -1,16 +1,15 @@
 import type { Battle } from '../../battle/battle';
 import type { Fighter } from '../../battle/fighter';
-import type { Dir } from '../../data/defs';
-import { nextOf, phaseOf, reachOf } from '../../data/moves';
-import { PARTY_AI } from '../../engine/constants';
-import type { Aim } from '../../engine/types';
+import { artesOf } from '../../data/loadout';
+import { nextOf, phaseOf, reachOf, usableIn } from '../../data/moves';
+import { PARTY_AI, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../../engine/constants';
 import type { Controller } from '../intent';
 
-/** The combo this AI means to land: base presses, then maybe an arte, then maybe the arcane. */
+/** The combo this AI means to land: base presses, then maybe an arte, then maybe an arcane (namespaced ids). */
 interface ComboPlan {
   base: number;
-  arte: Aim | undefined;
-  arc: boolean;
+  arte: string | undefined;
+  arc: string | undefined;
 }
 
 /**
@@ -31,13 +30,21 @@ export class PartyAI implements Controller {
   private threat = '';
   private threatSeen = 0;
   private guarding = false;
+  /** An arte the player ordered from a shortcut (namespaced id), and frames left to get it out. */
+  private ordered: { move: string; t: number } | null = null;
 
   constructor(seed: number) {
     // Stagger the first attack so allies don't move in lockstep.
     this.rest = (seed * 7) % PARTY_AI.rest[1];
   }
 
+  /** A shortcut ordered this arte: do it as soon as it can (closing in first if it's out of reach). */
+  order(move: string): void {
+    this.ordered = { move, t: SEMI_APPROACH_FRAMES };
+  }
+
   attach(): void {
+    this.ordered = null;
     this.plan = null;
     this.threat = '';
     this.guarding = false;
@@ -58,6 +65,7 @@ export class PartyAI implements Controller {
     it.face = toward;
     const dist = Math.abs(t.x - f.x);
 
+    if (this.ordered && this.carryOut(b, f, this.ordered, toward, dist)) return;
     if (f.st === 'move') {
       this.followUp(b, f, toward);
       return;
@@ -98,43 +106,72 @@ export class PartyAI implements Controller {
     b.queue(f, 'atk', null, toward);
   }
 
+  /**
+   * Works on an ordered arte: fire it from neutral once in reach (walking in
+   * first), or cancel into it from a move when the cancel rules allow.
+   * Returns true while the order is in charge of this frame.
+   */
+  private carryOut(b: Battle, f: Fighter, o: { move: string; t: number }, toward: -1 | 1, dist: number): boolean {
+    if (--o.t <= 0) {
+      this.ordered = null;
+      return false;
+    }
+    const m = b.moves[o.move];
+    // An air-only arte ordered on the ground (or the other way round) can't come out: drop it.
+    if ((f.st === 'free' || f.st === 'guard') && !usableIn(m, f.air)) {
+      this.ordered = null;
+      return false;
+    }
+    if (f.st === 'move') {
+      if (f.mv && b.cancelOpen(f) && m.tier > f.mv.tier) {
+        b.queue(f, 'arte', null, toward, o.move);
+        this.ordered = null;
+      }
+      return true;
+    }
+    if (f.st !== 'free' && f.st !== 'guard') return true;
+    if (!f.air && dist > Math.max(PARTY_AI.reachMargin, reachOf(m) - SEMI_REACH_MARGIN)) {
+      f.intent.h = toward;
+      return true;
+    }
+    b.queue(f, 'arte', null, toward, o.move);
+    this.ordered = null;
+    return true;
+  }
+
   /** During its own move: once the hit confirms and the cancel window opens, press the next step of the plan. */
   private followUp(b: Battle, f: Fighter, toward: -1 | 1): void {
     const m = f.mv;
     const p = this.plan;
     if (!m || !p || this.pressedFor === f.mid || !b.cancelOpen(f)) return;
     this.pressedFor = f.mid;
-    const arcane = f.slots[f.air ? 'air' : 'ground'].arcane;
-    const arcTp = arcane ? b.moves[arcane].tp : Infinity;
     if (m.tier === 0 && this.basePressed < p.base && nextOf(m, 'n')) {
       this.basePressed++;
       b.queue(f, 'atk', null, toward);
-    } else if (m.tier === 0 && p.arte !== undefined && f.tp >= this.arteTp(b, f, p.arte)) {
-      b.queue(f, 'arte', p.arte, toward);
-    } else if (m.tier <= 1 && p.arc && f.tp >= arcTp) {
-      b.queue(f, 'arc', null, toward);
+    } else if (m.tier === 0 && p.arte && f.tp >= b.moves[p.arte].tp) {
+      b.queue(f, 'arte', null, toward, p.arte);
+    } else if (m.tier <= 1 && p.arc && f.tp >= b.moves[p.arc].tp) {
+      b.queue(f, 'arte', null, toward, p.arc);
     }
   }
 
   private makePlan(b: Battle, f: Fighter, dist: number): ComboPlan {
     const [lo, hi] = PARTY_AI.chain;
     const base = lo + Math.floor(b.rng.next() * (hi - lo + 1));
-    // An arte that still reaches after the base hits push the target back a little.
-    const slots = f.slots.ground.arte;
-    const dirs = PARTY_AI.arteDirs.filter((d) => slots[d] && reachOf(b.moves[slots[d]!]) >= dist + 20);
-    const d = b.rng.next() < PARTY_AI.arteChance && dirs.length ? dirs[Math.floor(b.rng.next() * dirs.length)] : undefined;
-    return { base, arte: d === undefined ? undefined : d === 'n' ? null : d, arc: b.rng.next() < PARTY_AI.arcaneChance };
-  }
-
-  private arteTp(b: Battle, f: Fighter, aim: Aim): number {
-    const slots = f.slots.ground.arte;
-    const id = slots[(aim ?? 'n') as Dir] ?? slots.n;
-    return id ? b.moves[id].tp : Infinity;
+    // Party AI isn't bound to your arte slots: any of the character's ground
+    // artes that aren't switched off, and that still reach after the base hits
+    // push the target back a little.
+    const off = b.loadout.off[f.char.id] ?? [];
+    const usable = artesOf(f.char).filter((a) => !off.includes(a.id) && usableIn(a, false));
+    const ids = (tier: number) => usable.filter((a) => a.tier === tier && reachOf(a) >= dist + 20).map((a) => `${f.char.id}.${a.id}`);
+    const pickOne = (list: string[], chance: number) =>
+      list.length && b.rng.next() < chance ? list[Math.floor(b.rng.next() * list.length)] : undefined;
+    return { base, arte: pickOne(ids(1), PARTY_AI.arteChance), arc: pickOne(ids(2), PARTY_AI.arcaneChance) };
   }
 
   /** How close it closes in before attacking: inside its neutral base attack's reach. */
   private baseReach(b: Battle, f: Fighter): number {
-    const id = f.slots.ground.base.n;
+    const id = f.slots.base.ground.n;
     return id ? reachOf(b.moves[id]) - PARTY_AI.reachMargin : 80;
   }
 

@@ -72,7 +72,7 @@ export interface TrainingSettings {
   dummyMode: DummyMode;
 }
 
-export type ActionKind = 'atk' | 'arte' | 'arc' | 'jump' | 'back';
+export type ActionKind = 'atk' | 'arte' | 'jump' | 'back';
 /** Held direction for a move; null is neutral. Side means toward or away, whichever is held. */
 export type Aim = 'up' | 'down' | 'side' | null;
 
@@ -81,6 +81,8 @@ export interface Action {
   dir: Aim;
   /** Frame it was pressed, for the input buffer. */
   t: number;
+  /** A specific arte (namespaced id) instead of the slot's, for shortcuts. Same cancel rules as an arte press. */
+  move?: string;
   /** Facing to start the move with (semi-auto turns toward the target); otherwise the held direction decides. */
   face?: -1 | 1;
 }

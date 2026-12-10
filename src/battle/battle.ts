@@ -16,6 +16,7 @@ import { alive, createFighter, type Fighter } from './fighter';
 import { strike } from './hits';
 import { applyHits, findHits, stepFighter, type PendingHit } from './motion';
 import { emptyStats, type BattleStats } from './results';
+import type { Loadout } from '../data/loadout';
 
 const METER_LENGTH = 120;
 
@@ -26,6 +27,8 @@ export interface BattleSetup {
   training: boolean;
   /** Stage edges in arena pixels. */
   stage: { l: number; r: number };
+  /** The player's arte slots and shortcuts (shared with main, which edits and saves it). */
+  loadout: Loadout;
 }
 
 /**
@@ -93,6 +96,7 @@ export class Battle {
       ...this.setup.enemies.map((e) => createFighter(uid++, e.char, 'enemy', e.char.name, e.x)),
     ];
     this.controlled = this.fighters[0];
+    this.applyLoadout();
     for (const f of this.fighters) f.target = this.nearestOpponent(f)?.uid ?? null;
     this.controllers.clear();
     for (const f of this.fighters) this.assign(f);
@@ -179,6 +183,19 @@ export class Battle {
     }
   }
 
+  get loadout(): Loadout {
+    return this.setup.loadout;
+  }
+
+  /** Puts the loadout's arte slots on the party (after reset, and whenever it's edited). */
+  applyLoadout(): void {
+    for (const f of this.fighters) {
+      const set = f.team === 'party' ? this.setup.loadout.artes[f.char.id] : undefined;
+      if (!set) continue;
+      for (const d of ['n', 'up', 'down', 'side'] as const) f.slots.arte[d] = set[d] ? `${f.char.id}.${set[d]}` : null;
+    }
+  }
+
   get stage(): { l: number; r: number } {
     return this.setup.stage;
   }
@@ -242,6 +259,32 @@ export class Battle {
     return true;
   }
 
+  /** The controller driving a fighter right now. */
+  controllerOf(f: Fighter): Controller | undefined {
+    return this.controllers.get(f.uid);
+  }
+
+  /**
+   * Menu switch: control goes to \`to\`, and it trades places in the formation
+   * with the one you were controlling, so the controlled member stays first
+   * (in the HUD, and on a retry).
+   */
+  switchTo(to: Fighter): boolean {
+    const from = this.controlled;
+    if (!this.switchControl(to)) return false;
+    const i = this.fighters.indexOf(from);
+    const j = this.fighters.indexOf(to);
+    [this.fighters[i], this.fighters[j]] = [this.fighters[j], this.fighters[i]];
+    const p = this.setup.party;
+    const a = p.findIndex((s) => s.char === from.char);
+    const c = p.findIndex((s) => s.char === to.char);
+    if (a >= 0 && c >= 0) {
+      // Starting spots stay with the slot: only who stands in it changes.
+      [p[a], p[c]] = [{ ...p[c], x: p[a].x }, { ...p[a], x: p[c].x }];
+    }
+    return true;
+  }
+
   /** Moves f's target to the next opponent to the right (step 1) or left (-1), wrapping around. */
   cycleTarget(f: Fighter, step: 1 | -1 = 1): void {
     const list = this.opponents(f).sort((a, c) => a.x - c.x || a.uid - c.uid);
@@ -257,8 +300,8 @@ export class Battle {
   }
 
   /** Records a button press in a fighter's input buffer. */
-  queue(f: Fighter, act: ActionKind, dir: Aim = null, face?: -1 | 1): void {
-    f.buffer = { act, dir, t: f.clock, face };
+  queue(f: Fighter, act: ActionKind, dir: Aim = null, face?: -1 | 1, move?: string): void {
+    f.buffer = { act, dir, t: f.clock, face, move };
   }
 
   /** True while f's current move can be cancelled into a higher tier (or its chain follow-up). */

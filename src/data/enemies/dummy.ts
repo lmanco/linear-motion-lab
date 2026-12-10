@@ -19,8 +19,5 @@ export const DUMMY: EnemyDef = {
     // Guarding it doesn't lock you in blockstun (bs 0); it just pushes you back.
     { id: 'swing', name: 'Dummy Swing', inp: 'Dummy', tier: 0, s: 27, a: 5, r: 29, dmg: 90, stun: 24, kx: 5, ky: 0, tp: 0, box: [8, -82, 72, 52], stop: 6, bs: 0, bpush: 4 },
   ],
-  slots: {
-    ground: { base: { ...noSlots(), n: 'swing' }, arte: noSlots(), arcane: null },
-    air: { base: noSlots(), arte: noSlots(), arcane: null },
-  },
+  slots: { base: { ground: { ...noSlots(), n: 'swing' }, air: noSlots() }, arte: noSlots() },
 };

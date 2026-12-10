@@ -147,7 +147,7 @@ export class EnemyAI implements Controller {
 
   /** A ground base-attack direction whose move reaches dist, picked at random; undefined if none does. */
   private attackFor(b: Battle, f: Fighter, dist: number): Aim | undefined {
-    const slots = f.slots.ground.base;
+    const slots = f.slots.base.ground;
     const ok = DIRS.filter((d) => slots[d] && reachOf(b.moves[slots[d]!]) >= dist);
     if (!ok.length) return undefined;
     const d = ok[Math.floor(b.rng.next() * ok.length)];
