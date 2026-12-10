@@ -247,10 +247,10 @@ export class Battle {
 
   /**
    * Hands control to the next living party member after the current one (or
-   * to \`to\`). The one you leave goes to AI right away; the camera and frame
-   * meter follow the new one. Returns false if nobody else can take over.
+   * to \`to\`), giving both fresh controllers; the camera and frame meter
+   * follow the new one. Returns false if nobody else can take over.
    */
-  switchControl(to?: Fighter): boolean {
+  private switchControl(to?: Fighter): boolean {
     const party = this.fighters.filter((f) => f.team === 'party');
     const i = party.indexOf(this.controlled);
     const next = to ?? [...party.slice(i + 1), ...party.slice(0, i)].find(alive);
@@ -273,13 +273,19 @@ export class Battle {
   }
 
   /**
-   * Menu switch: control goes to \`to\`, and it trades places in the formation
-   * with the one you were controlling, so the controlled member stays first
-   * (in the HUD, and on a retry).
+   * Switches control to \`to\` (from the menu), or to the next living member
+   * (when the one you control is KO'd). They trade places in the formation,
+   * so the one you control stays in the first slot: in the HUD, on a retry,
+   * and for the slot's control mode.
    */
-  switchTo(to: Fighter): boolean {
+  switchTo(to?: Fighter): boolean {
     const from = this.controlled;
-    if (!this.switchControl(to)) return false;
+    const party = this.fighters.filter((f) => f.team === 'party');
+    const k = party.indexOf(from);
+    to ??= [...party.slice(k + 1), ...party.slice(0, k)].find(alive);
+    if (!to || to === from || !alive(to)) return false;
+    // Swap places first: control modes go with the formation slot, so the
+    // controllers handed out next see who is in which slot now.
     const i = this.fighters.indexOf(from);
     const j = this.fighters.indexOf(to);
     [this.fighters[i], this.fighters[j]] = [this.fighters[j], this.fighters[i]];
@@ -290,7 +296,12 @@ export class Battle {
       // Starting spots stay with the slot: only who stands in it changes.
       [p[a], p[c]] = [{ ...p[c], x: p[a].x }, { ...p[a], x: p[c].x }];
     }
-    return true;
+    return this.switchControl(to);
+  }
+
+  /** f's place in the formation (0 is the first party slot), or -1 if it isn't in the party. */
+  slotOf(f: Fighter): number {
+    return this.fighters.filter((p) => p.team === 'party').indexOf(f);
   }
 
   /** Moves f's target to the next opponent to the right (step 1) or left (-1), wrapping around. */

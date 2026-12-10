@@ -840,8 +840,11 @@ arte has no button of its own, and △ opens the menu (there's no switch button)
 
 ### Done early: control modes, arte callouts, Root Heave
 
-- Control mode per character (the lead Semi-auto, the rest Auto by
-  default), changed at the top of their Artes page and shown in the HUD. On
+- Control mode per formation slot (the first slot, yours, Semi-auto, the
+  rest Auto by default), changed at the top of the Artes page of whoever is
+  in it, and shown in the HUD. Switching (from the menu, or when the one you
+  control is KO'd) swaps formation places, so the new one takes slot 1's
+  mode. On
   Manual or Semi-auto the page sets arte directions and shortcuts; on Auto
   it lists every arte in a grid to switch on or off for the AI. Auto plays
   even the one you control; Manual or Semi-auto on someone you aren't

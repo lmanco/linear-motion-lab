@@ -28,10 +28,11 @@ const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: fals
 const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
-// Control mode per character. Defaults: the lead on Semi-auto, the others on Auto.
+// Control mode per formation slot: whoever stands in it gets it. Defaults:
+// your slot (the first) on Semi-auto, the others on Auto.
 const control = loadControl();
-const modeOf = (id: string): ControlMode => control[id] ?? (id === roster[0]?.char ? 'semi' : 'auto');
-const human = new HumanController(input, (f) => modeOf(f.char.id));
+const slotMode = (i: number): ControlMode => control[i] ?? (i <= 0 ? 'semi' : 'auto');
+const human = new HumanController(input, (f) => slotMode(game.slotOf(f)));
 
 // Training room (default) or a battle (#battle). The party is every configured member whose character exists.
 const mode: 'training' | 'battle' = location.hash === '#battle' ? 'battle' : 'training';
@@ -65,12 +66,22 @@ const controllerFor = (f: Fighter, b: Battle): Controller => {
     // On Auto party AI plays them, even the one you control. On Manual or
     // Semi-auto you play the one you control; the others wait for a
     // controller that isn't there yet.
-    if (modeOf(f.char.id) === 'auto') return new PartyAI(f.uid);
+    if (slotMode(b.slotOf(f)) === 'auto') return new PartyAI(f.uid);
     return f === b.controlled ? human : idleController;
   }
   const be = (f.char as EnemyDef).behaviour;
   return be ? new EnemyAI(be, f.uid) : dummyAi;
 };
+
+/**
+ * A character's formation slot: where they stand in the party. Training has
+ * only the trainee, in the first slot; the others follow in roster order.
+ */
+function slotOf(id: string): number {
+  const inBattle = game.fighters.filter((p) => p.team === 'party').map((p) => p.char.id);
+  const order = [...inBattle, ...roster.map((s) => s.char).filter((c) => !inBattle.includes(c))];
+  return order.indexOf(id);
+}
 
 /** Training: train with roster member i. */
 function train(i: number): void {
@@ -117,9 +128,12 @@ const menuContext = {
   roster: roster.map((s) => ({ def: CHARACTERS[s.char], name: s.name })),
   loadout,
   saveLoadout: () => saveLoadout(loadout),
-  modeOf,
+  slotOf,
+  modeOf: (id: string) => slotMode(slotOf(id)),
   setMode: (id: string, m: ControlMode) => {
-    control[id] = m;
+    const i = slotOf(id);
+    while (control.length <= i) control.push(null);
+    control[i] = m;
     saveControl(control);
     const f = game.fighters.find((p) => p.team === 'party' && p.char.id === id);
     if (f) game.reassign(f);
@@ -190,7 +204,7 @@ function handlePresses(): void {
       case 'mute': panel.setMute(!opt.mute); break;
       default:
         // On Auto the AI has the controls (the target button and menu still work).
-        if (modeOf(game.controlled.char.id) !== 'auto') human.press(game, game.controlled, b);
+        if (slotMode(game.slotOf(game.controlled)) !== 'auto') human.press(game, game.controlled, b);
     }
   }
 }
@@ -221,7 +235,7 @@ function frame(now: number): void {
     game.update();
     stepOnce = false;
   }
-  renderer.draw(game, (f) => MODE_LABEL[modeOf(f.char.id)]);
+  renderer.draw(game, (f) => MODE_LABEL[slotMode(game.slotOf(f))]);
   panel.readout();
   requestAnimationFrame(frame);
 }

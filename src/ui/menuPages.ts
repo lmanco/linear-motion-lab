@@ -16,7 +16,8 @@ export interface MenuContext {
   saveLoadout(): void;
   /** Training only: train with this roster member instead. */
   train(i: number): void;
-  /** A character's control mode, and setting it. */
+  /** A character's formation slot (0 is yours), and its control mode, and setting that mode. */
+  slotOf(id: string): number;
   modeOf(id: string): ControlMode;
   setMode(id: string, m: ControlMode): void;
 }
@@ -98,7 +99,8 @@ function artesPage(c: MenuContext, i: number): MenuPage {
     items: () => {
       const mode = c.modeOf(def.id);
       const control: MenuItem = {
-        label: 'Control',
+        // The mode belongs to the formation slot they're in, not to them.
+        label: `Control (slot ${c.slotOf(def.id) + 1})`,
         detail: MODE_LABEL[mode],
         run: () => {
           c.setMode(def.id, MODES[(MODES.indexOf(mode) + 1) % MODES.length]);

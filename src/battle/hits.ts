@@ -143,7 +143,7 @@ function defeat(b: Battle, def: Fighter): void {
   b.retarget(def);
   if (def.team === 'party') {
     // Your character is down: control moves to the next one standing.
-    if (def === b.controlled) b.switchControl();
+    if (def === b.controlled) b.switchTo();
     return;
   }
   if (!b.isTraining)
