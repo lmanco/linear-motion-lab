@@ -50,10 +50,13 @@ export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
   }
   if (a.act === 'back') {
     if (!neutral) return false;
+    // A short hop back, invulnerable at first; a few frames of landing after it touches down.
     f.st = 'back';
-    f.t = BACKSTEP.frames;
+    f.t = BACKSTEP.land;
     f.inv = BACKSTEP.invuln;
-    f.vx = -f.face * BACKSTEP.speed;
+    f.air = true;
+    f.vy = BACKSTEP.vy;
+    f.vx = -f.face * BACKSTEP.vx;
     b.sfx.play('swing');
     return true;
   }

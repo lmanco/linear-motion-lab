@@ -32,7 +32,12 @@ export const WALL_PUSH_REACH = 170;
 /** Width two grounded bodies keep between their centres. */
 export const BODY_GAP = 44;
 
-export const BACKSTEP = { frames: 20, invuln: 12, speed: 7.5, friction: 0.9 };
+/** Backstep: a hop back (about 15 frames in the air, 65 px at normal gravity), invulnerable for its first frames, then a few frames of landing. */
+export const BACKSTEP = { vx: 4.3, vy: -4.9, invuln: 12, land: 5 };
+/** Frames between two taps of a direction that make the second one a run (hold it to keep running). */
+export const RUN_DOUBLE_TAP = 14;
+/** Party AI runs (instead of walking) to targets further than this. */
+export const PARTY_RUN_FROM = 160;
 /** Frames a juggled target lies down after landing. */
 export const KNOCKDOWN_FRAMES = 42;
 

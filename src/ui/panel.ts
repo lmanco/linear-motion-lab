@@ -187,7 +187,7 @@ export class Panel {
         const r = FEEL_RANGE[k];
         const head =
           k === COMBO_RULES[0]
-            ? `<h3 class="sub">Combo rules</h3><p class="note">How a combo ends and what the one hit gets afterwards; 0 turns each off. Wall push: knockback the target can't take at the stage edge pushes you back. Combo memory: a hit this soon after it got free carries on the combo (hitstun decay keeps counting). Wake-up invulnerability: after a knockdown. Post-combo pause: enemies on their own AI guard at once for this long after hitstun or a knockdown.</p>`
+            ? `<h3 class="sub">Combo and guard rules</h3><p class="note">How much guard lets through, how a combo ends and what the one hit gets afterwards; 0 turns each off. Damage through guard: the share of a guarded hit's damage that still lands (it never KOs). Wall push: knockback the target can't take at the stage edge pushes you back. Combo memory: a hit this soon after it got free carries on the combo (hitstun decay keeps counting). Wake-up invulnerability: after a knockdown. Post-combo pause: enemies on their own AI guard at once for this long after hitstun or a knockdown.</p>`
             : '';
         return `${head}<label><span>${FEEL_LABEL[k]}</span><input type="range" data-feel="${k}" min="${r.min}" max="${r.max}" step="${r.step}" value="${feel[k]}" aria-label="${FEEL_LABEL[k]}"><output>${feelText(k, feel[k])}</output></label>`;
       })

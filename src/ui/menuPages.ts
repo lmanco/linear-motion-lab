@@ -457,7 +457,7 @@ function labPage(c: MenuContext): MenuPage {
           lab.changed();
         };
         return {
-          section: i === 0 ? 'Feel' : k === COMBO_RULES[0] ? 'Combo rules' : undefined,
+          section: i === 0 ? 'Feel' : k === COMBO_RULES[0] ? 'Combo and guard rules' : undefined,
           label: FEEL_LABEL[k],
           detail: feelText(k, feel[k]),
           adjust: (d) => set(d),

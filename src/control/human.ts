@@ -2,7 +2,7 @@ import { pick } from '../battle/actions';
 import type { Battle } from '../battle/battle';
 import type { Fighter } from '../battle/fighter';
 import { reachOf } from '../data/moves';
-import { BACKSTEP_JUMP_GRACE, BODY_GAP, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../engine/constants';
+import { BACKSTEP_JUMP_GRACE, BODY_GAP, RUN_DOUBLE_TAP, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../engine/constants';
 import type { Btn, Input } from '../engine/input';
 import type { ActionKind, Aim, ControlMode } from '../engine/types';
 import type { Controller } from './intent';
@@ -27,6 +27,12 @@ export class HumanController implements Controller {
   /** Frames since the last guard + up jump, so the back half of an up-back diagonal doesn't also backstep. */
   private sinceJump = Infinity;
   private approach: Approach | null = null;
+  /** Frames counted by think, for the double tap. */
+  private clock = 0;
+  /** The last left / right press and when, for the double tap. */
+  private lastTap = { dir: 0, at: -Infinity };
+  /** Running this way (-1 or 1) while the direction stays held; 0: walking. */
+  private running = 0;
 
   constructor(private input: Input, private modeOf: (f: Fighter) => ControlMode) {}
 
@@ -35,6 +41,10 @@ export class HumanController implements Controller {
     f.intent.h = i.hdir();
     f.intent.v = i.held('up') ? -1 : i.held('down') ? 1 : 0;
     f.intent.guard = i.held('guard');
+    this.clock++;
+    // A run lasts while its direction is held (guarding ends it).
+    if (this.running && (f.intent.h !== this.running || f.intent.guard)) this.running = 0;
+    f.intent.run = this.running !== 0;
     this.sinceJump++;
     // A pending backstep is cancelled by an up press (see jump), not by up already held.
     if (this.pendingBack > 0 && --this.pendingBack === 0 && i.held('guard')) b.queue(f, 'back');
@@ -51,14 +61,19 @@ export class HumanController implements Controller {
       case 'up': if (i.held('guard')) this.jump(b, f); break;
       case 'guard': this.approach = null; break;
       case 'left':
-      case 'right':
+      case 'right': {
         this.approach = null;
+        // Double tap (and hold) a direction to run.
+        const d = btn === 'left' ? -1 : 1;
+        if (!i.held('guard') && this.lastTap.dir === d && this.clock - this.lastTap.at <= RUN_DOUBLE_TAP) this.running = d;
+        this.lastTap = { dir: d, at: this.clock };
         // Tap backward (away from where you face) while guarding to backstep (unless an up press follows: that's a back jump).
         if (i.held('guard') && (btn === 'left' ? -1 : 1) === -f.face && this.sinceJump > BACKSTEP_JUMP_GRACE) {
           if (BACKSTEP_JUMP_GRACE) this.pendingBack = BACKSTEP_JUMP_GRACE;
           else b.queue(f, 'back');
         }
         break;
+      }
     }
   }
 
@@ -96,7 +111,9 @@ export class HumanController implements Controller {
       b.queue(f, a.act, a.dir, face, a.move);
       return;
     }
+    // Semi-auto runs to where the move reaches.
     f.intent.h = face;
+    f.intent.run = true;
     f.intent.guard = false;
   }
 
@@ -111,6 +128,7 @@ export class HumanController implements Controller {
   attach(): void {
     this.approach = null;
     this.pendingBack = 0;
+    this.running = 0;
   }
 
   private jump(b: Battle, f: Fighter): void {

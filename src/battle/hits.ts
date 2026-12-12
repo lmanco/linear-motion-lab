@@ -54,6 +54,14 @@ export function strike(
     }
     def.vx = dir * (m.bpush ?? m.kx * BLOCK_PUSH) * feel.knock;
     def.flash = 3;
+    // Some of the damage gets through guard (never the last HP).
+    const chip = Math.round(damageOf(m, att, def) * feel.guardDmg);
+    if (chip > 0) {
+      const party = def.team === 'party';
+      if (party || b.rules.enemyDamage) def.hp = Math.max(1, def.hp - chip);
+      def.hurtBy.push({ uid: att.uid, dmg: chip, f: b.frame });
+      b.numbers.push({ x: def.x + (b.rng.next() * 24 - 12), y: def.y - def.char.body.h - 14, v: chip, t: 36, c: GUARD_SPARK });
+    }
     hitstop(b, att, def, 4, m, freeze);
     b.spark(hx, hy, GUARD_SPARK, 6);
     b.sfx.play('block');

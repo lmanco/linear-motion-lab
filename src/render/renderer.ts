@@ -541,7 +541,10 @@ export class Renderer {
       ? f.face * (club ? -0.18 : -0.2)
       : ph === 's' ? f.face * (club ? -0.12 : -0.08)
       : ph === 'a' ? f.face * (club ? 0.15 : 0.12)
-      : ph === 'r' && club ? f.face * 0.15 : 0;
+      : ph === 'r' && club ? f.face * 0.15
+      // Leaning into a run, or back through a backstep hop.
+      : f.st === 'free' && !f.air && f.intent.run && f.vx ? f.face * 0.16
+      : f.st === 'back' && f.air ? f.face * -0.12 : 0;
     if (f.st === 'guard' || f.st === 'blk') {
       cx.save();
       cx.strokeStyle = '#7fd8ff';

@@ -996,6 +996,16 @@ TP and range compared across the characters, as a lab readout.
   cornered enemy with 1 to 5 free frames between loops). Defaults: wall
   push ×1, memory 20, wake-up 20, pause 15 frames.
 
+### Done early: guard damage, backstep hop, running
+
+- Guard lets a share of the damage through (lab setting, 25%), never the
+  last HP; it shows as a number in the guard colour. No TP for the attacker.
+- The backstep is a short hop back (65 px, 14 frames in the air, 11
+  invulnerable) instead of a slide.
+- Double-tap a direction and hold it to run (run speed ×2 walk, a lab
+  setting); semi-auto runs in to reach its move, and party AI runs to
+  targets more than 160 px away.
+
 ### M8. Party AI strategies
 
 - Aggressive / defensive / support from 3.7, set from the lab panel until M9.

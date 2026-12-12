@@ -3,7 +3,7 @@ import type { Fighter } from '../../battle/fighter';
 import { artesOf } from '../../data/loadout';
 import { nextOf, phaseOf, reachOf, usableIn, type Move } from '../../data/moves';
 import { alive } from '../../battle/fighter';
-import { PARTY_AI, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../../engine/constants';
+import { PARTY_AI, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN, PARTY_RUN_FROM } from '../../engine/constants';
 import type { Controller } from '../intent';
 
 /** The combo this AI means to land: base presses, then maybe an arte, then maybe an arcane (namespaced ids). */
@@ -58,6 +58,7 @@ export class PartyAI implements Controller {
     it.h = 0;
     it.v = 0;
     it.guard = false;
+    it.run = false;
     const t = this.targetFor(b, f);
     if (!t) {
       it.face = 0;
@@ -114,7 +115,9 @@ export class PartyAI implements Controller {
       }
     }
     if (dist > reach) {
+      // Runs in from afar, walks the last bit.
       it.h = toward;
+      it.run = dist > PARTY_RUN_FROM;
       return;
     }
     if (this.rest > 0) {
@@ -152,6 +155,7 @@ export class PartyAI implements Controller {
     if (f.st !== 'free' && f.st !== 'guard') return true;
     if (!f.air && dist > Math.max(PARTY_AI.reachMargin, reachOf(m) - SEMI_REACH_MARGIN)) {
       f.intent.h = toward;
+      f.intent.run = dist > PARTY_RUN_FROM;
       return true;
     }
     b.queue(f, 'arte', null, toward, o.move);

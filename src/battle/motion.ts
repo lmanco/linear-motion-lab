@@ -2,7 +2,7 @@ import { leadOf, phaseOf, projOf, type Move } from '../data/moves';
 import { release } from './effects';
 import { feel } from '../engine/feel';
 import {
-  AIR_STEER, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
+  AIR_STEER, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
   JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, RAIN_DRIFT, RAIN_HEIGHT, STAGE_MARGIN, TRAINING_HP_REGEN, WALL_PUSH_REACH,
 } from '../engine/constants';
 import { hitbox, hurtbox, overlaps } from '../engine/geometry';
@@ -41,7 +41,8 @@ export function stepFighter(b: Battle, f: Fighter): void {
 
   // States the fighter acts in run before physics.
   if (f.st === 'back') {
-    if (--f.t <= 0) f.st = f.intent.guard ? 'guard' : 'free';
+    // A hop back: its short landing counts down once it's on the ground.
+    if (!f.air && --f.t <= 0) f.st = f.intent.guard ? 'guard' : 'free';
   } else if (f.st === 'move' && f.mv) {
     stepMove(b, f, f.mv);
   } else if (f.st === 'free' || f.st === 'guard') {
@@ -53,7 +54,7 @@ export function stepFighter(b: Battle, f: Fighter): void {
       f.st = 'free';
       if (!f.air) {
         // Fighters that can't walk (the dummy) keep sliding off knockback instead of stopping dead.
-        if (f.char.motion.walk) f.vx = h * f.char.motion.walk * feel.walk;
+        if (f.char.motion.walk) f.vx = h * f.char.motion.walk * feel.walk * (f.intent.run ? feel.run : 1);
         if (h) f.face = h > 0 ? 1 : -1;
         else if (turn) f.face = turn;
       } else if (h && AIR_STEER) {
@@ -74,7 +75,7 @@ export function stepFighter(b: Battle, f: Fighter): void {
   }
   if (!f.air && (inMove || f.st === 'back')) {
     const dashing = inMove && !!mv.hold && phaseOf(mv, f.mf) === 'a';
-    f.vx *= f.st === 'back' ? BACKSTEP.friction : dashing ? 1 : GROUND_FRICTION;
+    f.vx *= dashing ? 1 : GROUND_FRICTION;
   }
   f.x += f.vx;
   f.y += f.vy;
@@ -98,6 +99,8 @@ export function stepFighter(b: Battle, f: Fighter): void {
       } else {
         f.sq = 7;
         b.sfx.play('land');
+        // A backstep hop stops where it lands.
+        if (f.st === 'back') f.vx = 0;
         if (inMove && mv.land) {
           b.shake = Math.max(b.shake, 6);
           b.dust(f.x);

@@ -8,6 +8,8 @@ export interface Intent {
   /** -1 up, 0, 1 down. */
   v: number;
   guard: boolean;
+  /** Running rather than walking (while moving on the ground). */
+  run: boolean;
   /**
    * Facing to turn to while standing or guarding, or 0 to keep the current one.
    * Humans leave it 0: a party member only turns when you move or attack.
@@ -16,7 +18,7 @@ export interface Intent {
   face: -1 | 0 | 1;
 }
 
-export const idleIntent = (): Intent => ({ h: 0, v: 0, guard: false, face: 0 });
+export const idleIntent = (): Intent => ({ h: 0, v: 0, guard: false, run: false, face: 0 });
 
 /**
  * A party member on Manual or Semi-auto that nobody is controlling: with no

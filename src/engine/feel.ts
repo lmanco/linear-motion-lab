@@ -18,8 +18,12 @@ export interface Feel {
   gravity: number;
   /** Walk speed. */
   walk: number;
+  /** Run speed (double-tap and hold a direction; semi-auto runs in), as a multiple of walk speed. */
+  run: number;
   /** Spell cast time. */
   cast: number;
+  /** Share of a hit's damage that still lands through guard (it can't KO). */
+  guardDmg: number;
   /** Wall push: knockback a fighter can't take because it's against the stage edge moves its attacker back instead, times this (0: off). */
   wallPush: number;
   /** Combo memory: a hit within this many frames of the fighter getting out of hitstun or knockdown carries on the combo (hitstun decay and juggle gravity keep counting). */
@@ -30,12 +34,12 @@ export interface Feel {
   pause: number;
 }
 
-/** The combo rules (the rest are multipliers); the lab lists them in their own section. */
-export const COMBO_RULES: readonly (keyof Feel)[] = ['wallPush', 'comboMemory', 'wakeInv', 'pause'];
+/** The combo and guard rules (the rest are multipliers); the lab lists them in their own section. */
+export const COMBO_RULES: readonly (keyof Feel)[] = ['guardDmg', 'wallPush', 'comboMemory', 'wakeInv', 'pause'];
 
 export const DEFAULT_FEEL: Readonly<Feel> = {
-  pose: 1, speed: 1, knock: 1, launch: 1, gravity: 1, walk: 1, cast: 1,
-  wallPush: 1, comboMemory: 20, wakeInv: 20, pause: 15,
+  pose: 1, speed: 1, knock: 1, launch: 1, gravity: 1, walk: 1, run: 2, cast: 1,
+  guardDmg: 0.25, wallPush: 1, comboMemory: 20, wakeInv: 20, pause: 15,
 };
 
 /** Each setting's range and step, for the lab controls. */
@@ -46,7 +50,9 @@ export const FEEL_RANGE: Record<keyof Feel, { min: number; max: number; step: nu
   launch: { min: 0.25, max: 1.5, step: 0.05 },
   gravity: { min: 0.5, max: 2, step: 0.05 },
   walk: { min: 0.5, max: 1.5, step: 0.05 },
+  run: { min: 1, max: 3, step: 0.1 },
   cast: { min: 0.5, max: 3, step: 0.1 },
+  guardDmg: { min: 0, max: 1, step: 0.05 },
   wallPush: { min: 0, max: 1.5, step: 0.25 },
   comboMemory: { min: 0, max: 60, step: 5 },
   wakeInv: { min: 0, max: 60, step: 5 },
@@ -60,7 +66,9 @@ export const FEEL_LABEL: Record<keyof Feel, string> = {
   launch: 'Launch height',
   gravity: 'Gravity',
   walk: 'Walk speed',
+  run: 'Run speed (× walk)',
   cast: 'Cast time',
+  guardDmg: 'Damage through guard',
   wallPush: 'Wall push',
   comboMemory: 'Combo memory',
   wakeInv: 'Wake-up invulnerability',
@@ -80,6 +88,7 @@ export function clampFeel(k: keyof Feel, v: number): number {
 /** How a setting reads: "Every frame" / "Held 4 frames" for poses, "20 frames" for frame counts, "×0.85" for the rest; "Off" at 0. */
 export const feelText = (k: keyof Feel, v: number): string => {
   if (k === 'pose') return v <= 1 ? 'Every frame' : `Held ${v} frames`;
+  if (k === 'guardDmg') return v === 0 ? 'None' : `${Math.round(v * 100)}%`;
   if (COMBO_RULES.includes(k) && v === 0) return 'Off';
   if (k === 'comboMemory' || k === 'wakeInv' || k === 'pause') return `${v} frames`;
   return `×${v.toFixed(2).replace(/0$/, '')}`;
