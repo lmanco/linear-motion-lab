@@ -1006,6 +1006,13 @@ TP and range compared across the characters, as a lab readout.
   setting); semi-auto runs in to reach its move, and party AI runs to
   targets more than 160 px away.
 
+### Done early: quick settings, Battle by default
+
+- Next to the sound button: Training / Battle presets, party toggles, and
+  a − / + count per enemy type (a new one copies the last of its type's
+  behaviour). They stay in step with the Training card and the menu.
+- With no saved setup, the lab starts on the Battle preset.
+
 ### M8. Party AI strategies
 
 - Aggressive / defensive / support from 3.7, set from the lab panel until M9.

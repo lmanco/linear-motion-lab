@@ -14,6 +14,7 @@ import { CHARACTERS, ENEMIES } from './data/roster';
 import { loadBindings, loadControl, loadLoadout, loadFeel, loadMoves, loadMute, loadPresets, loadSetup, saveControl, saveFeel, saveLoadout, savePresets, saveSetup } from './data/storage';
 import { battlePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
 import { SetupPanel, type SetupChange } from './ui/setup';
+import { QuickBar } from './ui/quick';
 import { SHORTCUT_DIRS } from './data/loadout';
 import { Sfx } from './engine/audio';
 import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
@@ -47,8 +48,9 @@ const encounter = ENCOUNTERS[0];
 const loadout = loadLoadout(roster.map((s) => CHARACTERS[s.char]));
 
 // Training is the only mode: its setup (party, enemies, stage, rules) runs
-// from the training room to a full battle. Old #battle links load the battle preset.
-const t: TrainingSetup = loadSetup(rosterIds, Object.keys(ENEMIES));
+// from the training room to a full battle; with nothing saved it starts as the
+// battle preset. Old #battle links load the battle preset.
+const t: TrainingSetup = loadSetup(rosterIds, Object.keys(ENEMIES), () => battlePreset(rosterIds, encounter));
 if (location.hash === '#battle') {
   usePreset(battlePreset(rosterIds, encounter));
   history.replaceState(null, '', location.pathname + location.search);
@@ -231,6 +233,7 @@ const panel = new Panel(game, input, {
  */
 function setupChanged(what: SetupChange): void {
   saveSetup(t);
+  quickBar.render();
   if (what === 'enemyMode') {
     game.reassignEnemies();
   } else if (what === 'layout') {
@@ -238,6 +241,18 @@ function setupChanged(what: SetupChange): void {
     game.reset();
   }
 }
+
+const quickBar = new QuickBar(document.getElementById('quick')!, {
+  t,
+  roster: roster.map((s) => ({ id: s.char, name: s.name })),
+  enemies: menuContext.training.enemies,
+  presets: menuContext.training.presets,
+  changed: (what) => {
+    setupChanged(what);
+    setupPanel.render();
+    canvas.focus({ preventScroll: true });
+  },
+});
 
 const setupPanel = new SetupPanel(document.getElementById('setup')!, {
   t,

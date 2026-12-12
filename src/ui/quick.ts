@@ -1,0 +1,71 @@
+import { enemy, MAX_ENEMIES, setInParty, type TrainingSetup } from '../data/training';
+import type { SetupChange } from './setup';
+
+export interface QuickHooks {
+  t: TrainingSetup;
+  roster: { id: string; name: string }[];
+  enemies: { id: string; name: string }[];
+  presets: { room(): void; battle(): void };
+  /** Saves and applies the change (main redraws the other setup views). */
+  changed(what: SetupChange): void;
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * The quick settings above the arena, next to the sound button: the two
+ * presets, who's in the party, and how many of each enemy type. The
+ * Training card (and the menu) have the rest, such as each enemy's behaviour.
+ */
+export class QuickBar {
+  constructor(
+    private root: HTMLElement,
+    private h: QuickHooks,
+  ) {
+    this.root.addEventListener('click', (e) => this.click(e));
+    this.render();
+  }
+
+  render(): void {
+    const { t, roster, enemies } = this.h;
+    const count = (id: string) => t.enemies.filter((e) => e.id === id).length;
+    const full = t.enemies.length >= MAX_ENEMIES;
+    this.root.innerHTML = `
+<div class="qgroup" role="group" aria-label="Presets"><span class="qlbl">Preset</span><button data-q="room">Training</button><button data-q="battle">Battle</button></div>
+<div class="qgroup" role="group" aria-label="Party"><span class="qlbl">Party</span>${roster
+      .map((r) => {
+        const on = t.party.includes(r.id);
+        // The last one in the party can't be taken out.
+        const only = on && t.party.length === 1;
+        return `<button data-party="${r.id}" aria-pressed="${on}"${only ? ' disabled' : ''}>${esc(r.name)}</button>`;
+      })
+      .join('')}</div>
+<div class="qgroup" role="group" aria-label="Enemies"><span class="qlbl">Enemies</span>${enemies
+      .map((e) => {
+        const n = count(e.id);
+        return `<span class="qcount"><button data-less="${e.id}" aria-label="One fewer ${esc(e.name)}"${n ? '' : ' disabled'}>−</button><span>${esc(e.name)} <b>${n}</b></span><button data-more="${e.id}" aria-label="One more ${esc(e.name)}"${full ? ' disabled' : ''}>+</button></span>`;
+      })
+      .join('')}</div>`;
+  }
+
+  private click(e: MouseEvent): void {
+    const el = (e.target as HTMLElement).closest('button');
+    if (!el || el.disabled) return;
+    const { t } = this.h;
+    const d = el.dataset;
+    if (d.q === 'room') this.h.presets.room();
+    else if (d.q === 'battle') this.h.presets.battle();
+    else if (d.party) setInParty(t, d.party, !t.party.includes(d.party));
+    else if (d.more) {
+      if (t.enemies.length >= MAX_ENEMIES) return;
+      // Another of that type behaves like the last one of it (or on its own AI).
+      const like = [...t.enemies].reverse().find((x) => x.id === d.more);
+      t.enemies.push(like ? { ...like } : enemy(d.more));
+    } else if (d.less) {
+      const i = t.enemies.map((x) => x.id).lastIndexOf(d.less);
+      if (i < 0) return;
+      t.enemies.splice(i, 1);
+    } else return;
+    this.h.changed('layout');
+  }
+}

@@ -147,13 +147,15 @@ export function saveControl(c: (ControlMode | null)[]): void {
 const SETUP_KEY = 'lml-setup';
 
 /** The training setup (party, enemies, stage, rules), over the room defaults. */
-export function loadSetup(roster: string[], enemyIds: string[]): TrainingSetup {
+/** The saved training setup, or fresh() when there's none. */
+export function loadSetup(roster: string[], enemyIds: string[], fresh: () => TrainingSetup): TrainingSetup {
   let saved: unknown = null;
   try {
     saved = JSON.parse(localStorage.getItem(SETUP_KEY) ?? 'null');
   } catch {
     /* storage unavailable or corrupt: defaults */
   }
+  if (!saved || typeof saved !== 'object') return fresh();
   return mergeSetup(saved, roster, enemyIds);
 }
 
