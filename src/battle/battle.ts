@@ -8,7 +8,7 @@ import {
 import { hurtbox, overlaps, projectileBox } from '../engine/geometry';
 import { Rng } from '../engine/rng';
 import type {
-  ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, Rules, TrainingSettings,
+  ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, Rules,
 } from '../engine/types';
 import { idleIntent, type Controller } from '../control/intent';
 import { stepHop, tryAct } from './actions';
@@ -85,7 +85,6 @@ export class Battle {
   constructor(
     public moves: MoveTable,
     public opt: LabOptions,
-    public training: TrainingSettings,
     public sfx: Sfx,
     private setup: BattleSetup,
     private makeController: ControllerFactory,
@@ -96,16 +95,17 @@ export class Battle {
   /** Next fighter uid (respawned enemies get new ones). */
   private nextUid = 1;
   /** Where each enemy started, by uid: respawns come back there. */
-  private spawns = new Map<number, { char: EnemyDef; x: number }>();
+  private spawns = new Map<number, { char: EnemyDef; x: number; spot: number }>();
 
   reset(): void {
     this.nextUid = 1;
     this.spawns.clear();
     this.fighters = [
       ...this.setup.party.map((p) => createFighter(this.nextUid++, p.char, 'party', p.name, p.x)),
-      ...this.setup.enemies.map((e) => {
+      ...this.setup.enemies.map((e, spot) => {
         const f = createFighter(this.nextUid++, e.char, 'enemy', e.char.name, e.x);
-        this.spawns.set(f.uid, e);
+        f.spot = spot;
+        this.spawns.set(f.uid, { ...e, spot });
         return f;
       }),
     ];
@@ -251,6 +251,7 @@ export class Battle {
     this.spawns.delete(old.uid);
     if (!s) return;
     const f = createFighter(this.nextUid++, s.char, 'enemy', s.char.name, s.x);
+    f.spot = s.spot;
     this.spawns.set(f.uid, s);
     f.target = this.nearestOpponent(f)?.uid ?? null;
     this.fighters.push(f);

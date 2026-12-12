@@ -4,6 +4,7 @@ import type { Fighter } from './battle/fighter';
 import { HoldController } from './control/ai/hold';
 import { EnemyAI } from './control/ai/enemy';
 import { PartyAI } from './control/ai/party';
+import { RepeatController } from './control/ai/repeat';
 import { idleController, type Controller } from './control/intent';
 import type { Behaviour, EnemyDef } from './data/defs';
 import { ENCOUNTERS } from './data/encounters';
@@ -18,7 +19,7 @@ import { Sfx } from './engine/audio';
 import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
 import { feel } from './engine/feel';
 import { Input } from './engine/input';
-import type { ControlMode, LabOptions, TrainingSettings } from './engine/types';
+import type { ControlMode, LabOptions } from './engine/types';
 import { MODE_LABEL } from './ui/menuPages';
 import { Renderer } from './render/renderer';
 import { Panel } from './ui/panel';
@@ -52,16 +53,15 @@ if (location.hash === '#battle') {
   usePreset(battlePreset(rosterIds, encounter));
   history.replaceState(null, '', location.pathname + location.search);
 }
-const training: TrainingSettings = { enemyMode: t.enemyMode };
 const setup: BattleSetup = { party: [], enemies: [], rules: t.rules, stage: TRAINING_STAGE, loadout };
 buildSetup();
 
 /** The battle's starting line-up from the training setup. */
 function buildSetup(): void {
-  const pos = layout(t, PARTY_SPACING);
-  setup.party = t.party.map((c, i) => ({ char: CHARACTERS[c], name: nameOf(c), x: pos.party[i] }));
-  setup.enemies = t.enemies.map((e, i) => ({ char: ENEMIES[e], x: pos.enemies[i] }));
   setup.stage = t.stage === 'room' ? TRAINING_STAGE : encounter.stage;
+  const pos = layout(t, PARTY_SPACING, setup.stage.r);
+  setup.party = t.party.map((c, i) => ({ char: CHARACTERS[c], name: nameOf(c), x: pos.party[i] }));
+  setup.enemies = t.enemies.map((e, i) => ({ char: ENEMIES[e.id], x: pos.enemies[i] }));
 }
 
 /** Copies a preset into the setup (the rules object stays the same one, which the battle holds). */
@@ -70,7 +70,6 @@ function usePreset(p: TrainingSetup): void {
   t.party = p.party;
   t.enemies = p.enemies;
   t.stage = p.stage;
-  t.enemyMode = p.enemyMode;
   saveSetup(t);
 }
 
@@ -121,7 +120,10 @@ const controllerFor = (f: Fighter, b: Battle): Controller => {
   }
   const be = (f.char as EnemyDef).behaviour;
   if (!be) return new HoldController(false);
-  switch (training.enemyMode) {
+  // Each enemy's own setting, by its place in the setup's list.
+  const es = t.enemies[f.spot];
+  switch (es?.mode ?? 'ai') {
+    case 'repeat': return new RepeatController(() => t.enemies[f.spot]);
     case 'stand': return new HoldController(false);
     case 'guard': return new HoldController(true);
     case 'attack': return new EnemyAI(relentless(be), f.uid);
@@ -163,7 +165,7 @@ function useShortcut(k: number): void {
     if (c instanceof PartyAI) c.order(move);
   }
 }
-const game = new Battle(loadMoves(), opt, training, sfx, setup, controllerFor);
+const game = new Battle(loadMoves(), opt, sfx, setup, controllerFor);
 const renderer = new Renderer(canvas);
 const results = new ResultsPanel(document.getElementById('arena')!, () => {
   results.hide();
@@ -183,6 +185,7 @@ const menuContext = {
   training: {
     t,
     enemies: Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name })),
+    enemyDef: (id: string) => ENEMIES[id],
     presets: { room: () => usePreset(roomPreset(t.party[0])), battle: () => usePreset(battlePreset(rosterIds, encounter)) },
     saved: savedPresets,
     changed: (what: SetupChange) => {
@@ -229,10 +232,8 @@ const panel = new Panel(game, input, {
 function setupChanged(what: SetupChange): void {
   saveSetup(t);
   if (what === 'enemyMode') {
-    training.enemyMode = t.enemyMode;
     game.reassignEnemies();
   } else if (what === 'layout') {
-    training.enemyMode = t.enemyMode;
     buildSetup();
     game.reset();
   }
@@ -242,6 +243,7 @@ const setupPanel = new SetupPanel(document.getElementById('setup')!, {
   t,
   roster: roster.map((s) => ({ id: s.char, name: s.name })),
   enemies: menuContext.training.enemies,
+  enemyDef: (id) => ENEMIES[id],
   presets: menuContext.training.presets,
   saved: savedPresets,
   changed: (what) => {

@@ -1,16 +1,19 @@
 import {
-  ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
-  type SavedPresets, type TrainingSetup,
+  enemy, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_ENEMIES, REPEAT_EVERY, repeatMoves, RULE_LABEL, setInParty, STAGE_LABEL,
+  type MoveSlot, type SavedPresets, type TrainingSetup,
 } from '../data/training';
+import type { CharacterDef } from '../data/defs';
 import type { EnemyMode, Rules } from '../engine/types';
 
-/** What changed: who fights or where (restarts the fight), enemy behaviour, or something that applies live. */
+/** What changed: who fights or where (restarts the fight), an enemy's behaviour (new controllers), or something that applies live. */
 export type SetupChange = 'layout' | 'enemyMode' | 'live';
 
 export interface SetupHooks {
   t: TrainingSetup;
   roster: { id: string; name: string }[];
   enemies: { id: string; name: string }[];
+  /** An enemy type's data, for the moves it can repeat. */
+  enemyDef(id: string): CharacterDef;
   presets: { room(): void; battle(): void };
   saved: SavedPresets;
   changed(what: SetupChange): void;
@@ -35,9 +38,20 @@ export class SetupPanel {
 
   render(): void {
     const { t, roster, enemies } = this.h;
-    const count = (id: string) => t.enemies.filter((e) => e === id).length;
-    const sel = (id: string, opts: [string, string][], v: string) =>
-      `<select id="${id}">${opts.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const sel = (id: string, opts: [string, string][], v: string, attrs = '') =>
+      `<select${id ? ` id="${id}"` : ''}${attrs}>${opts.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const everyOpts: [string, string][] = [];
+    for (let v = REPEAT_EVERY.min; v <= REPEAT_EVERY.max; v += REPEAT_EVERY.step) everyOpts.push([String(v), `every ${v} frames`]);
+    const enemyRow = (e: TrainingSetup['enemies'][number], i: number) => {
+      const at = (k: string) => ` data-e="${k}" data-i="${i}"`;
+      const repeat =
+        e.mode === 'repeat'
+          ? sel('', repeatMoves(this.h.enemyDef(e.id)).map((m) => [m.slot, m.label]), e.move, at('move')) +
+            sel('', everyOpts, String(e.every), at('every')) +
+            `<label class="walk"><input type="checkbox"${at('walk')}${e.walk ? ' checked' : ''}>Walk in</label>`
+          : '';
+      return `<div class="enemy"><span class="muted">${i + 1}</span>${sel('', enemies.map((x) => [x.id, x.name]), e.id, at('type'))}${sel('', ENEMY_MODES.map((m) => [m, ENEMY_MODE_LABEL[m]]), e.mode, at('mode'))}${repeat}<button${at('del')} aria-label="Remove enemy ${i + 1}">Remove</button></div>`;
+    };
     this.root.innerHTML = `
 <div class="row"><span class="lbl">Presets</span><button id="sRoom">Training room</button><button id="sBattle">Battle</button><button id="sSave">Save as preset</button></div>
 ${this.h.saved
@@ -54,14 +68,11 @@ ${this.h.saved
         return `<label><input type="checkbox" data-party="${r.id}"${slot >= 0 ? ' checked' : ''}${only ? ' disabled' : ''}>${esc(r.name)}${slot >= 0 ? ` <span class="muted">slot ${slot + 1}</span>` : ''}</label>`;
       })
       .join('')}</div></fieldset>
-<fieldset><legend>Enemies</legend><div class="counts">${enemies
-      .map(
-        (e) =>
-          `<label>${esc(e.name)}${sel(`sE-${e.id}`, Array.from({ length: MAX_EACH + 1 }, (_, n) => [String(n), String(n)]), String(count(e.id)))}</label>`,
-      )
-      .join('')}</div></fieldset>
+<fieldset><legend>Enemies (up to ${MAX_ENEMIES})</legend>${t.enemies.map(enemyRow).join('')}
+<div class="row"><button id="sAdd"${t.enemies.length >= MAX_ENEMIES ? ' disabled' : ''}>Add enemy</button>${
+      t.enemies.length > 1 ? `<label for="sAll" class="muted">All of them:</label>${sel('sAll', [['', 'Set behaviour…'], ...ENEMY_MODES.map((m): [string, string] => [m, ENEMY_MODE_LABEL[m]])], '')}` : ''
+    }</div></fieldset>
 <div class="row"><label for="sStage">Stage</label>${sel('sStage', Object.entries(STAGE_LABEL), t.stage)}</div>
-<div class="row"><label for="sAi">Enemy behaviour</label>${sel('sAi', ENEMY_MODES.map((m) => [m, ENEMY_MODE_LABEL[m]]), t.enemyMode)}</div>
 <fieldset><legend>Rules</legend><div class="opts">${RULES.map(
       ([k, l]) =>
         `<label><input type="checkbox" data-rule="${k}"${t.rules[k] ? ' checked' : ''}${k === 'respawn' && t.rules.outcome ? ' disabled' : ''}>${esc(l)}</label>`,
@@ -70,7 +81,7 @@ ${this.h.saved
   }
 
   private wire(): void {
-    const { t, enemies } = this.h;
+    const { t } = this.h;
     const $ = <T extends HTMLElement>(id: string) => this.root.querySelector<T>(`#${id}`)!;
     const done = (what: SetupChange) => {
       this.render();
@@ -111,20 +122,53 @@ ${this.h.saved
         setInParty(t, el.dataset.party!, el.checked);
         done('layout');
       });
-    for (const e of enemies) {
-      const el = $<HTMLSelectElement>(`sE-${e.id}`);
-      el.addEventListener('change', () => {
-        setEnemyCount(t, e.id, Number(el.value));
-        done('layout');
-      });
+    // Enemy rows: type and add / remove restart the fight; behaviour gets new controllers; the repeat settings apply live.
+    for (const el of this.root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('[data-e]')) {
+      const e = t.enemies[Number(el.dataset.i)];
+      const k = el.dataset.e;
+      if (k === 'del')
+        el.addEventListener('click', () => {
+          t.enemies.splice(t.enemies.indexOf(e), 1);
+          done('layout');
+        });
+      else
+        el.addEventListener('change', () => {
+          const v = el.value;
+          if (k === 'type') {
+            e.id = v;
+            // A move this type doesn't have falls back to its neutral attack.
+            if (!repeatMoves(this.h.enemyDef(v)).some((m) => m.slot === e.move)) e.move = 'atk.n';
+            done('layout');
+          } else if (k === 'mode') {
+            e.mode = v as EnemyMode;
+            done('enemyMode');
+          } else if (k === 'move') {
+            e.move = v as MoveSlot;
+            done('live');
+          } else if (k === 'every') {
+            e.every = Number(v);
+            done('live');
+          } else if (k === 'walk') {
+            e.walk = (el as HTMLInputElement).checked;
+            done('live');
+          }
+        });
     }
+    $('sAdd').addEventListener('click', () => {
+      // A copy of the last one (type and behaviour), or a dummy.
+      const last = t.enemies[t.enemies.length - 1];
+      t.enemies.push(last ? { ...last } : enemy('dummy', 'stand'));
+      done('layout');
+    });
+    this.root.querySelector<HTMLSelectElement>('#sAll')?.addEventListener('change', (ev) => {
+      const v = (ev.target as HTMLSelectElement).value as EnemyMode;
+      if (!v) return;
+      for (const e of t.enemies) e.mode = v;
+      done('enemyMode');
+    });
     $<HTMLSelectElement>('sStage').addEventListener('change', (ev) => {
       t.stage = (ev.target as HTMLSelectElement).value as TrainingSetup['stage'];
       done('layout');
-    });
-    $<HTMLSelectElement>('sAi').addEventListener('change', (ev) => {
-      t.enemyMode = (ev.target as HTMLSelectElement).value as EnemyMode;
-      done('enemyMode');
     });
     for (const el of this.root.querySelectorAll<HTMLInputElement>('[data-rule]'))
       el.addEventListener('change', () => {

@@ -4,7 +4,7 @@ import type { CharacterDef, Dir } from '../data/defs';
 import { artesOf, DIRS, SHORTCUT_DIRS, type Loadout } from '../data/loadout';
 import type { Move } from '../data/moves';
 import {
-  ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
+  enemy, enemySummary, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_ENEMIES, REPEAT_EVERY, repeatMoves, RULE_LABEL, setInParty, STAGE_LABEL,
   type SavedPresets, type TrainingSetup,
 } from '../data/training';
 import { clampFeel, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
@@ -26,6 +26,7 @@ export interface MenuContext {
   training: {
     t: TrainingSetup;
     enemies: { id: string; name: string }[];
+    enemyDef(id: string): CharacterDef;
     presets: { room(): void; battle(): void };
     saved: SavedPresets;
     changed(what: SetupChange): void;
@@ -260,24 +261,35 @@ function trainingPage(c: MenuContext): MenuPage {
           run: () => (toggle(), c.menu.refresh()),
         };
       });
-      const enemies = tr.enemies.map((e, k): MenuItem => {
-        const n = t.enemies.filter((x) => x === e.id).length;
-        const set = (m: number) => {
-          setEnemyCount(t, e.id, m);
-          tr.changed('layout');
-        };
-        return {
-          section: k === 0 ? 'Enemies' : undefined,
-          label: e.name,
-          detail: String(n),
-          adjust: (d) => set((n + d + MAX_EACH + 1) % (MAX_EACH + 1)),
-          run: () => (set((n + 1) % (MAX_EACH + 1)), c.menu.refresh()),
-        };
+      // One item per enemy (opens its settings), then add, and a quick "all of them" behaviour.
+      const enemies: MenuItem[] = t.enemies.map((e, k) => ({
+        section: k === 0 ? `Enemies (up to ${MAX_ENEMIES})` : undefined,
+        label: `${k + 1}. ${tr.enemies.find((x) => x.id === e.id)?.name ?? e.id}`,
+        detail: enemySummary(tr.enemyDef(e.id), e),
+        run: () => c.menu.push(enemyPage(c, k)),
+      }));
+      enemies.push({
+        section: t.enemies.length ? undefined : `Enemies (up to ${MAX_ENEMIES})`,
+        label: 'Add enemy',
+        detail: 'A copy of the last one',
+        disabled: t.enemies.length >= MAX_ENEMIES,
+        run: () => {
+          const last = t.enemies[t.enemies.length - 1];
+          t.enemies.push(last ? { ...last } : enemy('dummy', 'stand'));
+          apply('layout');
+        },
       });
-      const where: MenuItem[] = [
-        choice('Stage and behaviour', 'Stage', ['room', 'wide'] as const, t.stage, STAGE_LABEL, (v) => (t.stage = v), 'layout'),
-        choice(undefined, 'Enemy behaviour', ENEMY_MODES, t.enemyMode, ENEMY_MODE_LABEL, (v) => (t.enemyMode = v), 'enemyMode'),
-      ];
+      if (t.enemies.length > 1) {
+        // Cycles every enemy to the same behaviour: the one after the first enemy's.
+        const all = (d: -1 | 1) => {
+          const v = step(ENEMY_MODES, t.enemies[0].mode, d);
+          for (const e of t.enemies) e.mode = v;
+          tr.changed('enemyMode');
+        };
+        const same = t.enemies.every((e) => e.mode === t.enemies[0].mode);
+        enemies.push({ label: 'All of them', detail: same ? ENEMY_MODE_LABEL[t.enemies[0].mode] : 'Mixed', adjust: all, run: () => (all(1), c.menu.refresh()) });
+      }
+      const where: MenuItem[] = [choice('Stage', 'Stage', ['room', 'wide'] as const, t.stage, STAGE_LABEL, (v) => (t.stage = v), 'layout')];
       const rules = (Object.keys(RULE_LABEL) as (keyof Rules)[]).map((k, i): MenuItem => {
         const toggle = () => {
           t.rules[k] = !t.rules[k];
@@ -295,6 +307,71 @@ function trainingPage(c: MenuContext): MenuPage {
         };
       });
       return [...presets, ...party, ...enemies, ...where, ...rules];
+    },
+  };
+}
+
+/**
+ * One enemy's settings: its type, its behaviour, and for "repeat a move"
+ * which move, how often, and whether it walks in first. Remove takes it out.
+ */
+function enemyPage(c: MenuContext, i: number): MenuPage {
+  const tr = c.training;
+  const t = tr.t;
+  return {
+    title: `Enemy ${i + 1}`,
+    items: () => {
+      const e = t.enemies[i];
+      if (!e) return [];
+      const types = tr.enemies.map((x) => x.id);
+      const name = (id: string) => tr.enemies.find((x) => x.id === id)?.name ?? id;
+      const moves = repeatMoves(tr.enemyDef(e.id));
+      const item = (label: string, detail: string, change: (d: -1 | 1) => void): MenuItem => ({
+        label,
+        detail,
+        adjust: change,
+        run: () => (change(1), c.menu.refresh()),
+      });
+      const out: MenuItem[] = [
+        item('Type', name(e.id), (d) => {
+          e.id = step(types, e.id, d);
+          if (!repeatMoves(tr.enemyDef(e.id)).some((m) => m.slot === e.move)) e.move = 'atk.n';
+          tr.changed('layout');
+        }),
+        item('Behaviour', ENEMY_MODE_LABEL[e.mode], (d) => {
+          e.mode = step(ENEMY_MODES, e.mode, d);
+          tr.changed('enemyMode');
+        }),
+      ];
+      if (e.mode === 'repeat') {
+        const slots = moves.map((m) => m.slot);
+        out.push(
+          { ...item('Move', moves.find((m) => m.slot === e.move)?.label ?? '—', (d) => {
+            e.move = step(slots, e.move, d);
+            tr.changed('live');
+          }), section: 'Repeat' },
+          item('Every', `${e.every} frames`, (d) => {
+            const r = REPEAT_EVERY;
+            const v = e.every + d * r.step;
+            e.every = v > r.max ? r.min : v < r.min ? r.max : v;
+            tr.changed('live');
+          }),
+          item('Walk in first', onOff(e.walk), () => {
+            e.walk = !e.walk;
+            tr.changed('live');
+          }),
+        );
+      }
+      out.push({
+        section: ' ',
+        label: 'Remove',
+        run: () => {
+          t.enemies.splice(i, 1);
+          tr.changed('layout');
+          c.menu.pop();
+        },
+      });
+      return out;
     },
   };
 }

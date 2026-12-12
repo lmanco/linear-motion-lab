@@ -14,9 +14,11 @@ export const SKITTER: EnemyDef = {
   moves: [
     { id: 'jab', name: 'Skitter Jab', inp: 'Skitter', tier: 0, s: 8, a: 3, r: 14, dmg: 35, stun: 16, kx: 2, ky: 0, tp: 0, box: [8, -62, 52, 30], next: 'jab2' },
     { id: 'jab2', name: 'Skitter Jab II', inp: 'Skitter', tier: 0, s: 8, a: 3, r: 16, dmg: 40, stun: 18, kx: 3.5, ky: 0, tp: 0, box: [8, -62, 56, 30] },
-    { id: 'dart', name: 'Dart', inp: 'Skitter', tier: 0, s: 12, a: 8, r: 20, dmg: 50, stun: 20, kx: 3, ky: 0, tp: 0, box: [8, -62, 48, 34], self: [9, 0], hold: true },
+    { id: 'dart', name: 'Dart', inp: 'Skitter →', tier: 0, s: 12, a: 8, r: 20, dmg: 50, stun: 20, kx: 6, ky: 0, tp: 0, box: [8, -62, 48, 34], self: [9, 0], hold: true },
+    { id: 'flip', name: 'Flip Kick', inp: 'Skitter ↑', tier: 0, s: 11, a: 4, r: 20, dmg: 40, stun: 22, kx: 1, ky: -10, tp: 0, box: [4, -112, 52, 100] },
+    { id: 'rake', name: 'Shin Rake', inp: 'Skitter ↓', tier: 0, s: 10, a: 3, r: 18, dmg: 38, stun: 20, kx: 2, ky: 0, tp: 0, box: [8, -30, 62, 28], knock: true },
   ],
-  slots: { base: { ground: { ...noSlots(), n: 'jab', side: 'dart' }, air: noSlots() }, arte: noSlots() },
+  slots: { base: { ground: { n: 'jab', up: 'flip', down: 'rake', side: 'dart' }, air: noSlots() }, arte: noSlots() },
   behaviour: {
     reaction: 10, think: [24, 48], rest: 40,
     weights: { approach: 3, attack: 3, keepAway: 3, wait: 3 },

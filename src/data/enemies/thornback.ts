@@ -16,8 +16,11 @@ export const THORNBACK: EnemyDef = {
     { id: 'smash2', name: 'Thorn Smash II', inp: 'Thornback', tier: 0, s: 12, a: 5, r: 30, dmg: 90, stun: 26, kx: 7, ky: 0, tp: 0, box: [10, -96, 90, 80], lunge: 2, iron: 60 },
     // Its arte: from neutral, or cancelled into after a Thorn Smash connects.
     { id: 'heave', name: 'Root Heave', inp: 'Thornback', tier: 1, s: 24, a: 6, r: 30, dmg: 90, stun: 30, kx: 2, ky: -11, tp: 0, box: [6, -132, 72, 120], iron: 160 },
+    { id: 'stomp', name: 'Thorn Stomp', inp: 'Thornback ↓', tier: 0, s: 22, a: 6, r: 30, dmg: 85, stun: 28, kx: 2, ky: 0, tp: 0, box: [-20, -32, 120, 32], knock: true, iron: 120 },
+    { id: 'charge', name: 'Shoulder Charge', inp: 'Thornback →', tier: 0, s: 20, a: 10, r: 26, dmg: 80, stun: 26, kx: 10, ky: 0, tp: 0, box: [10, -100, 56, 80], self: [7, 0], hold: true, iron: 120 },
   ],
-  slots: { base: { ground: { ...noSlots(), n: 'smash' }, air: noSlots() }, arte: { ...noSlots(), n: 'heave' } },
+  // Up on its attack is the Root Heave too (an arte, so it can't be cancelled into from it).
+  slots: { base: { ground: { n: 'smash', up: 'heave', down: 'stomp', side: 'charge' }, air: noSlots() }, arte: { ...noSlots(), n: 'heave' } },
   behaviour: {
     reaction: 16, think: [30, 60], rest: 50,
     weights: { approach: 3, attack: 4, keepAway: 0, wait: 3 },

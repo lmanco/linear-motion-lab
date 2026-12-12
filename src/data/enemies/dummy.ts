@@ -19,8 +19,12 @@ export const DUMMY: EnemyDef = {
   moves: [
     // Guarding it doesn't lock you in blockstun (bs 0); it just pushes you back.
     { id: 'swing', name: 'Dummy Swing', inp: 'Dummy', tier: 0, s: 27, a: 5, r: 29, dmg: 90, stun: 24, kx: 5, ky: 0, tp: 0, box: [8, -82, 72, 52], stop: 6, bs: 0, bpush: 4 },
+    // One of each kind of hit, all slow and readable: a launcher, a knockdown, a big knockback.
+    { id: 'upSwing', name: 'Dummy Uppercut', inp: 'Dummy ↑', tier: 0, s: 26, a: 5, r: 30, dmg: 80, stun: 26, kx: 1.5, ky: -11, tp: 0, box: [6, -124, 62, 112], bs: 0, bpush: 3 },
+    { id: 'sweep', name: 'Dummy Sweep', inp: 'Dummy ↓', tier: 0, s: 24, a: 5, r: 30, dmg: 70, stun: 24, kx: 2, ky: 0, tp: 0, box: [8, -32, 86, 32], knock: true, bs: 0, bpush: 3 },
+    { id: 'shove', name: 'Dummy Shove', inp: 'Dummy →', tier: 0, s: 28, a: 6, r: 30, dmg: 70, stun: 26, kx: 11, ky: 0, tp: 0, box: [8, -90, 74, 64], bs: 0, bpush: 7 },
   ],
-  slots: { base: { ground: { ...noSlots(), n: 'swing' }, air: noSlots() }, arte: noSlots() },
+  slots: { base: { ground: { n: 'swing', up: 'upSwing', down: 'sweep', side: 'shove' }, air: noSlots() }, arte: noSlots() },
   decay: { from: 999, per: 0, min: 1 },
   behaviour: {
     reaction: 20, think: [50, 90], rest: 50,

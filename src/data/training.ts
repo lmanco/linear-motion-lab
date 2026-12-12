@@ -1,4 +1,5 @@
 import type { ControlMode, EnemyMode, Rules } from '../engine/types';
+import type { CharacterDef, Dir } from './defs';
 import type { EncounterDef } from './encounters';
 
 /**
@@ -9,30 +10,51 @@ import type { EncounterDef } from './encounters';
 export interface TrainingSetup {
   /** Party character ids, in formation order (the first slot is yours). */
   party: string[];
-  /** Enemy ids, in the order they stand. */
-  enemies: string[];
+  /** The enemies, in the order they stand (at most MAX_ENEMIES), each with its own behaviour. */
+  enemies: EnemySetup[];
   /** Room: one screen wide. Wide: an encounter-sized stage that scrolls. */
   stage: 'room' | 'wide';
   rules: Rules;
-  enemyMode: EnemyMode;
 }
+
+/** An attack or arte slot by direction: what a "repeat" enemy keeps doing. */
+export type MoveSlot = `${'atk' | 'arte'}.${Dir}`;
+
+/** One enemy in the setup: its type and what it does. */
+export interface EnemySetup {
+  /** Enemy type id (data/enemies). */
+  id: string;
+  mode: EnemyMode;
+  /** Repeat: the move it keeps using. */
+  move: MoveSlot;
+  /** Repeat: frames it waits (while free) between uses. */
+  every: number;
+  /** Repeat: walk into the move's reach first (otherwise it stays put and uses it from there). */
+  walk: boolean;
+}
+
+/** Most enemies in one setup. */
+export const MAX_ENEMIES = 8;
+/** Repeat interval: range and step in frames. */
+export const REPEAT_EVERY = { min: 20, max: 240, step: 10, def: 60 };
+
+export const enemy = (id: string, mode: EnemyMode = 'ai'): EnemySetup => ({ id, mode, move: 'atk.n', every: REPEAT_EVERY.def, walk: false });
 
 export const ROOM_RULES: Rules = { regen: true, partyKo: false, enemyDamage: false, respawn: true, outcome: false };
 export const BATTLE_RULES: Rules = { regen: false, partyKo: true, enemyDamage: true, respawn: false, outcome: true };
 
 /** The training room: you alone against the dummy, nobody loses for good (enemies don't lose HP). */
 export function roomPreset(lead: string): TrainingSetup {
-  return { party: [lead], enemies: ['dummy'], stage: 'room', rules: { ...ROOM_RULES }, enemyMode: 'stand' };
+  return { party: [lead], enemies: [enemy('dummy', 'stand')], stage: 'room', rules: { ...ROOM_RULES } };
 }
 
 /** A battle: the whole party against an encounter's enemies, every rule real. */
 export function battlePreset(party: string[], e: EncounterDef): TrainingSetup {
   return {
     party: [...party],
-    enemies: e.enemies.map((x) => x.char),
+    enemies: e.enemies.slice(0, MAX_ENEMIES).map((x) => enemy(x.char)),
     stage: 'wide',
     rules: { ...BATTLE_RULES },
-    enemyMode: 'ai',
   };
 }
 
@@ -41,18 +63,21 @@ export function battlePreset(party: string[], e: EncounterDef): TrainingSetup {
  * stage 600 px, the way an encounter does. Party members stand behind each
  * other, enemies one after another.
  */
-export function layout(t: TrainingSetup, partySpacing: number): { party: number[]; enemies: number[] } {
+export function layout(t: TrainingSetup, partySpacing: number, stageR: number): { party: number[]; enemies: number[] } {
   const px = t.stage === 'room' ? 330 : 300;
   const ex = px + (t.stage === 'room' ? 270 : 600);
+  // Closer together when they wouldn't fit before the stage's edge.
+  const n = t.enemies.length;
+  const gap = n > 1 ? Math.min(ENEMY_SPACING, (stageR - 50 - ex) / (n - 1)) : 0;
   return {
     party: t.party.map((_, i) => px - i * partySpacing),
-    enemies: t.enemies.map((_, i) => ex + i * ENEMY_SPACING),
+    enemies: t.enemies.map((_, i) => ex + i * gap),
   };
 }
 
 export const ENEMY_SPACING = 140;
 
-const ENEMY_MODES: EnemyMode[] = ['ai', 'stand', 'guard', 'attack'];
+const ENEMY_MODES: EnemyMode[] = ['ai', 'stand', 'guard', 'attack', 'repeat'];
 
 /** A saved setup over the room defaults, keeping only characters and enemies that exist. */
 export function mergeSetup(saved: unknown, roster: string[], enemyIds: string[]): TrainingSetup {
@@ -63,17 +88,31 @@ export function mergeSetup(saved: unknown, roster: string[], enemyIds: string[])
     const party = s.party.filter((c, i, a) => roster.includes(c) && a.indexOf(c) === i);
     if (party.length) out.party = party;
   }
-  if (Array.isArray(s.enemies)) out.enemies = s.enemies.filter((e) => enemyIds.includes(e));
+  // Older saves listed enemy ids, with one behaviour for all of them.
+  const oldMode = ENEMY_MODES.includes((s as { enemyMode?: EnemyMode }).enemyMode as EnemyMode) ? (s as { enemyMode: EnemyMode }).enemyMode : 'ai';
+  if (Array.isArray(s.enemies))
+    out.enemies = (s.enemies as unknown[])
+      .map((e): EnemySetup | null => {
+        if (typeof e === 'string') return enemyIds.includes(e) ? enemy(e, oldMode) : null;
+        if (!e || typeof e !== 'object') return null;
+        const o = e as Partial<EnemySetup>;
+        if (!enemyIds.includes(o.id as string)) return null;
+        const x = enemy(o.id as string, ENEMY_MODES.includes(o.mode as EnemyMode) ? (o.mode as EnemyMode) : 'ai');
+        if (typeof o.move === 'string' && /^(atk|arte)\.(n|up|down|side)$/.test(o.move)) x.move = o.move as MoveSlot;
+        if (typeof o.every === 'number' && Number.isFinite(o.every))
+          x.every = Math.min(REPEAT_EVERY.max, Math.max(REPEAT_EVERY.min, Math.round(o.every)));
+        if (typeof o.walk === 'boolean') x.walk = o.walk;
+        return x;
+      })
+      .filter((e): e is EnemySetup => !!e)
+      .slice(0, MAX_ENEMIES);
   if (s.stage === 'room' || s.stage === 'wide') out.stage = s.stage;
   if (s.rules && typeof s.rules === 'object')
     for (const k of Object.keys(out.rules) as (keyof Rules)[])
       if (typeof s.rules[k] === 'boolean') out.rules[k] = s.rules[k];
-  if (ENEMY_MODES.includes(s.enemyMode as EnemyMode)) out.enemyMode = s.enemyMode!;
   return out;
 }
 
-/** Most of one enemy type at once. */
-export const MAX_EACH = 4;
 
 /** Puts a party member in (at the back of the formation) or takes one out; there's always at least one. */
 export function setInParty(t: TrainingSetup, id: string, on: boolean): void {
@@ -81,21 +120,34 @@ export function setInParty(t: TrainingSetup, id: string, on: boolean): void {
   else if (!on && t.party.length > 1) t.party = t.party.filter((c) => c !== id);
 }
 
-/** Sets how many of one enemy type fight: extras join at the back, fewer drops the last of that kind. */
-export function setEnemyCount(t: TrainingSetup, id: string, n: number): void {
-  const want = Math.max(0, Math.min(MAX_EACH, n));
-  let have = t.enemies.filter((x) => x === id).length;
-  while (have < want) {
-    t.enemies.push(id);
-    have++;
-  }
-  while (have > want) {
-    t.enemies.splice(t.enemies.lastIndexOf(id), 1);
-    have--;
-  }
+export const ENEMY_MODE_LABEL: Record<EnemyMode, string> = {
+  ai: 'Their own AI',
+  stand: 'Stand still',
+  guard: 'Always guard',
+  attack: 'Attack only',
+  repeat: 'Repeat a move',
+};
+
+const DIR_MARK: Record<Dir, string> = { n: '', up: '↑ ', down: '↓ ', side: '→ ' };
+
+/** The moves an enemy type can repeat: its ground attack and arte slots that hold something, labelled with direction and name. */
+export function repeatMoves(def: CharacterDef): { slot: MoveSlot; label: string }[] {
+  const out: { slot: MoveSlot; label: string }[] = [];
+  const byId = (id: string) => def.moves.find((m) => m.id === id)?.name ?? id;
+  for (const [act, slots] of [['atk', def.slots.base.ground], ['arte', def.slots.arte]] as const)
+    for (const d of ['n', 'up', 'down', 'side'] as const) {
+      const id = slots[d];
+      if (id) out.push({ slot: `${act}.${d}`, label: `${DIR_MARK[d]}${act === 'arte' ? 'Arte: ' : ''}${byId(id)}` });
+    }
+  return out;
 }
 
-export const ENEMY_MODE_LABEL: Record<EnemyMode, string> = { ai: 'Their own AI', stand: 'Stand still', guard: 'Always guard', attack: 'Attack only' };
+/** What one enemy's setting reads as in a list: its behaviour, and for repeat which move how often. */
+export function enemySummary(def: CharacterDef, e: EnemySetup): string {
+  if (e.mode !== 'repeat') return ENEMY_MODE_LABEL[e.mode];
+  const m = repeatMoves(def).find((x) => x.slot === e.move)?.label ?? '—';
+  return `${m} every ${e.every}${e.walk ? ', walks in' : ''}`;
+}
 export const STAGE_LABEL: Record<TrainingSetup['stage'], string> = { room: 'Room (one screen)', wide: 'Wide (scrolls)' };
 export const RULE_LABEL: Record<keyof Rules, string> = {
   regen: 'Party HP and TP regen',

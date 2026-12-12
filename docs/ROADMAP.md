@@ -974,6 +974,20 @@ TP and range compared across the characters, as a lab readout.
   preset has enemies standing still and not losing HP.
 - Party members are all 90 px tall (widths still differ).
 
+### Done early: per-enemy settings, repeat a move
+
+- Up to eight enemies, each set on its own (type and behaviour) in the
+  Training card and the menu (an Enemy n page). "All of them" sets one
+  behaviour on every enemy.
+- New behaviour, Repeat a move: one ground attack or arte slot, every 20 to
+  240 frames spent free, walking into reach first or using it from where
+  it stands. For feeling each kind of hit over and over and fighting back.
+- Every enemy type has neutral, up, down and side attacks: up launches,
+  down knocks down, side knocks back. New: Dummy Uppercut / Sweep / Shove,
+  Skitter Flip Kick / Shin Rake (Dart now knocks back further, kx 3 → 6),
+  Thornback Stomp / Shoulder Charge (up is Root Heave), Hexmoth Updraft /
+  Dust Sweep / Wing Buffet.
+
 ### M8. Party AI strategies
 
 - Aggressive / defensive / support from 3.7, set from the lab panel until M9.

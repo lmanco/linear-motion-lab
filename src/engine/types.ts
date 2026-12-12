@@ -72,13 +72,8 @@ export interface LabOptions {
   enemyHp: boolean;
 }
 
-/** What enemies do: their own AI, stand still, always guard, or attack without guarding or holding back. */
-export type EnemyMode = 'ai' | 'stand' | 'guard' | 'attack';
-
-/** How the enemies behave; read live, so changes apply at once. */
-export interface TrainingSettings {
-  enemyMode: EnemyMode;
-}
+/** What an enemy does: its own AI, stand still, always guard, attack without guarding or holding back, or repeat one move. */
+export type EnemyMode = 'ai' | 'stand' | 'guard' | 'attack' | 'repeat';
 
 /** The rules of a fight: the training room has them all relaxed, a battle has them all real. */
 export interface Rules {

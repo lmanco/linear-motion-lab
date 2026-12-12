@@ -64,6 +64,8 @@ export interface Fighter extends Body {
   hurtBy: Hurt[];
   /** Timed stat changes from spells. */
   buffs: Buff[];
+  /** Enemies: which entry of the setup's enemy list it is (respawns keep it); -1 for the party. */
+  spot: number;
 }
 
 /** A timed stat change: pct percent on one stat, frames left, and how long it was cast for (for the HUD). */
@@ -96,6 +98,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
-    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [],
+    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [], spot: -1,
   };
 }
