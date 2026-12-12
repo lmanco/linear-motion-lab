@@ -72,3 +72,6 @@ a{color:var(--cn)}
 .setup .muted{color:var(--mute);font-size:14px}
 .setup .row{margin-top:10px}
 .setup .saved .name{flex:1;font-weight:600}
+.sub{font-size:15px;margin:16px 0 0}
+.feel{display:grid;gap:6px;margin-top:8px}.feel label{display:grid;grid-template-columns:120px 1fr 86px;align-items:center;gap:10px}
+.feel input[type=range]{width:100%;accent-color:var(--act)}.feel output{font-variant-numeric:tabular-nums;color:var(--mut,#a69fb5)}

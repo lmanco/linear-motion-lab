@@ -1,10 +1,12 @@
 import { phaseOf, type Move } from '../data/moves';
+import { CAST_BREAK } from '../engine/constants';
+import { feel } from '../engine/feel';
 import {
   AGGRO_WINDOW, BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, HITSTUN_DECAY, KNOCKDOWN_FRAMES, TP_ON_KILL,
 } from '../engine/constants';
 import type { EnemyDef } from '../data/defs';
 import type { Battle } from './battle';
-import { alive, type Fighter } from './fighter';
+import { alive, statOf, type Fighter } from './fighter';
 
 const TIER_SPARK = ['#ffffff', '#ffcf5a', '#ff4d7e'];
 const GUARD_SPARK = '#7fd8ff';
@@ -12,8 +14,9 @@ const PARTY_HURT = '#f08a5d';
 const IRON_SPARK = '#c9d3e0';
 
 /** Damage from a move: base × attacker ATK / defender DEF. */
+/** Physical moves use ATK against DEF; spells (moves with a cast) M.ATK against M.DEF. Buffs count. */
 export const damageOf = (m: Move, att: Fighter, def: Fighter): number =>
-  Math.round((m.dmg * att.char.stats.atk) / def.char.stats.def);
+  m.cast ? Math.round((m.dmg * statOf(att, 'matk')) / statOf(def, 'mdef')) : Math.round((m.dmg * statOf(att, 'atk')) / statOf(def, 'def'));
 
 /**
  * Hitstop for a hit: tier 2 freezes the whole battle; otherwise only the
@@ -48,7 +51,7 @@ export function strike(
       def.st = 'blk';
       def.t = bs;
     }
-    def.vx = dir * (m.bpush ?? m.kx * BLOCK_PUSH);
+    def.vx = dir * (m.bpush ?? m.kx * BLOCK_PUSH) * feel.knock;
     def.flash = 3;
     hitstop(b, att, def, 4, m, freeze);
     b.spark(hx, hy, GUARD_SPARK, 6);
@@ -79,6 +82,11 @@ export function strike(
     def.iron = 0;
   }
 
+  // A hit during a cast breaks it (the hitstun below ends the move; the TP is gone).
+  if (own && phaseOf(own, def.mf) === 'k') {
+    b.spark(def.x, def.y - def.char.body.h / 2, CAST_BREAK, 14);
+    b.sfx.play('break');
+  }
   let stun = m.stun;
   if (def.st === 'move') {
     stun = Math.round(stun * COUNTER_STUN);
@@ -101,8 +109,8 @@ export function strike(
   def.st = 'hit';
   def.mv = null;
   def.t = stun;
-  const kx = fin ? fin[0] : m.kx;
-  const ky = fin ? fin[1] : m.ky;
+  const kx = (fin ? fin[0] : m.kx) * feel.knock;
+  const ky = (fin ? fin[1] : m.ky) * (m.ky < 0 || (fin && fin[1] < 0) ? feel.launch : 1);
   def.vx = dir * kx;
   if (ky < 0) {
     def.vy = ky;

@@ -97,6 +97,10 @@ export const PARTY_AI = {
   reachMargin: 16,
   /** Ranged characters back off only with this much stage behind them. */
   keepRoom: 60,
+  /** Casters: no spell with an enemy closer than this; heal an ally below this HP ratio; chance to cast instead of closing in. */
+  castSafe: 150,
+  healBelow: 0.55,
+  spellChance: 0.5,
 };
 /**
  * An air arte used on the ground: a straight-up hop at this fraction of the
@@ -112,3 +116,8 @@ export const PARTY_SPACING = 70;
 /** Rain projectiles (arrows on an area): how high above the floor they start, and their sideways drift per frame. */
 export const RAIN_HEIGHT = 420;
 export const RAIN_DRIFT = 1.5;
+
+/** Spells: the spark when a cast is broken, heal numbers, and how long an area's circle lingers after its last pulse. */
+export const CAST_BREAK = '#b68cff';
+export const HEAL_COLOR = '#7dffa8';
+export const AREA_LINGER = 24;

@@ -1,3 +1,4 @@
+import { clampFeel, DEFAULT_FEEL, feel, type Feel } from '../engine/feel';
 import { EDITABLE, minFor, type Move, type MoveTable } from './moves';
 import { ALL_DEFAULT_MOVES } from './roster';
 import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/input';
@@ -25,7 +26,8 @@ export function loadMoves(): MoveTable {
     const o = saved[d.id] ?? (d.id.startsWith('sword.') ? saved[d.id.slice('sword.'.length)] : undefined);
     if (o && typeof o === 'object') {
       for (const k of EDITABLE) {
-        if (!(k in o)) continue;
+        // A cast only on moves that have one (it makes a move a spell).
+        if (!(k in o) || (k === 'cast' && d.cast === undefined)) continue;
         const v = Math.round(Number(o[k]));
         if (Number.isFinite(v)) m[k] = clamp(v, minFor(k), 999);
       }
@@ -40,7 +42,10 @@ export function saveMoves(table: MoveTable): void {
   const out: Record<string, Record<string, number>> = {};
   for (const d of ALL_DEFAULT_MOVES) {
     const diff: Record<string, number> = {};
-    for (const k of EDITABLE) if (table[d.id][k] !== d[k]) diff[k] = table[d.id][k];
+    for (const k of EDITABLE) {
+      const v = table[d.id][k];
+      if (v !== undefined && v !== d[k]) diff[k] = v;
+    }
     if (Object.keys(diff).length) out[d.id] = diff;
   }
   try {
@@ -203,6 +208,29 @@ export function loadPresets(roster: string[], enemyIds: string[]): SavedPreset[]
 export function savePresets(p: SavedPreset[]): void {
   try {
     localStorage.setItem(PRESETS_KEY, JSON.stringify(p));
+  } catch {
+    /* ignore */
+  }
+}
+
+const FEEL_KEY = 'lml-feel';
+
+/** Loads saved feel settings into the live object (anything missing or out of range falls back). */
+export function loadFeel(): void {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FEEL_KEY) ?? '{}') as Record<string, unknown>;
+    for (const k of Object.keys(DEFAULT_FEEL) as (keyof Feel)[]) {
+      const v = Number(saved[k]);
+      feel[k] = Number.isFinite(v) && saved[k] !== undefined ? clampFeel(k, v) : DEFAULT_FEEL[k];
+    }
+  } catch {
+    /* defaults */
+  }
+}
+
+export function saveFeel(): void {
+  try {
+    localStorage.setItem(FEEL_KEY, JSON.stringify(feel));
   } catch {
     /* ignore */
   }

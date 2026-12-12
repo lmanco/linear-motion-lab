@@ -15,6 +15,6 @@ export const ENCOUNTERS: EncounterDef[] = [
     name: 'Mossy Glade',
     stage: { l: 40, r: 1400 },
     partyX: 300,
-    enemies: [{ char: 'thornback', x: 900 }, { char: 'skitter', x: 1040 }, { char: 'skitter', x: 1180 }],
+    enemies: [{ char: 'thornback', x: 900 }, { char: 'skitter', x: 1040 }, { char: 'skitter', x: 1180 }, { char: 'hexmoth', x: 1320 }],
   },
 ];

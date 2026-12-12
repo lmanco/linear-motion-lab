@@ -1,7 +1,8 @@
 import type { Battle } from '../battle/battle';
 import { alive, type Fighter } from '../battle/fighter';
 import type { EnemyDef } from '../data/defs';
-import { phaseOf, projOf } from '../data/moves';
+import { castOf, leadOf, phaseOf, projOf } from '../data/moves';
+import { feel } from '../engine/feel';
 import { CALLOUT_FRAMES, CALLOUT_POP, GROUND_Y, H, KO_FADE, PARTY_KO_ALPHA, W } from '../engine/constants';
 import { hitbox, hurtbox, projectileBox } from '../engine/geometry';
 import type { Body, MeterCode } from '../engine/types';
@@ -14,7 +15,7 @@ const BASE_BODY = { w: 42, h: 94 };
 const CAM_EDGE = 40;
 
 export const METER_COLORS: Record<MeterCode, string> = {
-  i: '#3a3449', s: '#3fcf9b', a: '#ff4d7e', r: '#7c85ff', c: '#ffcf5a', v: '#ffffff', h: '#f08a5d', g: '#7fd8ff',
+  i: '#3a3449', s: '#3fcf9b', k: '#b68cff', a: '#ff4d7e', r: '#7c85ff', c: '#ffcf5a', v: '#ffffff', h: '#f08a5d', g: '#7fd8ff',
 };
 
 /** Canvas angle for a swing angle, mirrored by facing. */
@@ -66,6 +67,8 @@ export class Renderer {
 
     this.stage(g, sx);
     for (const f of g.fighters) this.shadow(f, f.char.body.w / BASE_BODY.w, koAlpha(f));
+    this.drawEffects(g);
+    for (const f of g.fighters) this.castCircle(f);
     // Enemies behind, then projectiles, then the party, the controlled fighter on top.
     const order = [...g.fighters].sort((a, b) => rank(g, a) - rank(g, b));
     for (const f of order) {
@@ -75,6 +78,7 @@ export class Renderer {
     for (const f of order) {
       if (f.team === 'party') this.drawFighter(f);
     }
+    for (const f of g.fighters) this.castBar(f);
     this.drawMarkers(g);
     this.drawParticles(g);
     this.drawNumbers(g);
@@ -159,8 +163,10 @@ export class Renderer {
     } else cx.rotate(lean);
     cx.scale(kw, kh);
     cx.globalAlpha = alpha;
-    const w = 40 + e.sq;
-    const h = 62 - e.sq;
+    // Landing squash, stepped like poses.
+    const sq = feel.pose > 1 ? Math.min(e.sq > 0 ? 7 : 0, Math.ceil(e.sq / feel.pose) * feel.pose) : e.sq;
+    const w = 40 + sq;
+    const h = 62 - sq;
     const grad = cx.createLinearGradient(-w / 2, -h, w / 2, 0);
     grad.addColorStop(0, light);
     grad.addColorStop(1, dark);
@@ -219,6 +225,10 @@ export class Renderer {
   private drawProjectiles(g: Battle): void {
     const cx = this.ctx;
     for (const q of g.projectiles) {
+      if (q.kind === 'orb') {
+        this.orb(q.x, q.y, q.team === 'enemy' ? '#ff8fc4' : q.move.tier === 2 ? '#ff4d7e' : '#ffb35a');
+        continue;
+      }
       if (q.kind === 'arrow') {
         this.arrow(q.x, q.y, q.vx, q.vy, q.move.tier === 2 ? '#ff4d7e' : q.move.tier ? '#ffcf5a' : '#f7ecd0');
         continue;
@@ -239,6 +249,101 @@ export class Renderer {
       cx.stroke();
       cx.restore();
     }
+  }
+
+  /** A spell bolt: a glowing ball. */
+  private orb(x: number, y: number, color: string): void {
+    const cx = this.ctx;
+    cx.save();
+    const g = cx.createRadialGradient(x, y, 2, x, y, 20);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = g;
+    cx.beginPath();
+    cx.arc(x, y, 20, 0, Math.PI * 2);
+    cx.fill();
+    cx.restore();
+  }
+
+  /** Spell colours: damage by side, heals green, buffs gold. */
+  private effectColor(g: Battle, owner: number, action: 'damage' | 'heal' | 'buff', tier: number): string {
+    if (action === 'heal') return '#7dffa8';
+    if (action === 'buff') return '#ffcf5a';
+    if (g.byUid(owner)?.team === 'enemy') return '#ff8fc4';
+    return tier === 2 ? '#ff4d7e' : '#8fd8ff';
+  }
+
+  /** Spell areas: a ring on the ground (brighter on each pulse); single spells: a short column of light. */
+  private drawEffects(g: Battle): void {
+    const cx = this.ctx;
+    for (const fx of g.effects) {
+      const c = this.effectColor(g, fx.owner, fx.def.action, fx.move.tier);
+      const fade = Math.min(1, fx.life / 10);
+      cx.save();
+      if (fx.def.shape === 'single') {
+        cx.globalAlpha = 0.5 * fade;
+        const grad = cx.createLinearGradient(0, GROUND_Y - 160, 0, GROUND_Y);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, c);
+        cx.fillStyle = grad;
+        cx.fillRect(fx.x - fx.radius / 2, GROUND_Y - 160, fx.radius, 160);
+        cx.restore();
+        continue;
+      }
+      // Just pulsed: flash.
+      const flash = fx.def.every && fx.next >= (fx.def.every ?? 0) - 4 ? 1 : fx.pulses === 0 && fx.max - fx.life < 6 ? 1 : 0;
+      cx.globalAlpha = (0.14 + 0.2 * flash) * fade;
+      cx.fillStyle = c;
+      cx.beginPath();
+      cx.ellipse(fx.x, GROUND_Y, fx.radius, fx.radius * 0.22, 0, 0, Math.PI * 2);
+      cx.fill();
+      cx.globalAlpha = (0.6 + 0.4 * flash) * fade;
+      cx.strokeStyle = c;
+      cx.lineWidth = 2;
+      cx.stroke();
+      cx.restore();
+    }
+  }
+
+  /** Casting: a ring under the caster that closes in as the cast completes. */
+  private castCircle(f: Fighter): void {
+    const m = f.st === 'move' ? f.mv : null;
+    if (!m?.cast || phaseOf(m, f.mf) !== 'k') return;
+    const cx = this.ctx;
+    const p = (f.mf - m.s) / castOf(m);
+    const r = f.char.body.w * (1.9 - 0.6 * p);
+    cx.save();
+    cx.strokeStyle = f.team === 'enemy' ? '#ff8fc4' : m.tier === 2 ? '#ff4d7e' : '#b68cff';
+    cx.lineWidth = 2.5;
+    cx.globalAlpha = 0.85;
+    cx.beginPath();
+    cx.ellipse(f.x, f.y, r, r * 0.24, 0, 0, Math.PI * 2);
+    cx.stroke();
+    cx.setLineDash([6, 6]);
+    cx.lineDashOffset = -f.mf;
+    cx.beginPath();
+    cx.ellipse(f.x, f.y, r * 0.7, r * 0.17, 0, 0, Math.PI * 2);
+    cx.stroke();
+    cx.restore();
+  }
+
+  /** Casting: a bar over the caster's head filling up to the release. */
+  private castBar(f: Fighter): void {
+    const m = f.st === 'move' ? f.mv : null;
+    if (!m?.cast || phaseOf(m, f.mf) !== 'k') return;
+    const cx = this.ctx;
+    const p = (f.mf - m.s) / (leadOf(m) - m.s);
+    const w = 48;
+    const y = this.overhead(f) - 12;
+    cx.save();
+    cx.fillStyle = '#2a2435';
+    this.roundRect(f.x - w / 2, y, w, 5, 2.5);
+    cx.fill();
+    cx.fillStyle = f.team === 'enemy' ? '#ff8fc4' : '#b68cff';
+    this.roundRect(f.x - w / 2, y, w * p, 5, 2.5);
+    cx.fill();
+    cx.restore();
   }
 
   /** An arrow pointing along its flight, with a faint streak behind it. */
@@ -285,7 +390,8 @@ export class Renderer {
     let draw = 0;
     if (m && p) {
       a = p.rain ? -1.15 : Math.atan2(p.vy ?? 0, p.speed);
-      draw = f.mf <= m.s ? f.mf / m.s : 0;
+      const pf = this.poseFrame(f);
+      draw = pf <= m.s ? pf / m.s : 0;
     } else if (m) a = m.sw?.[0] ?? 0.9;
     else if (f.st === 'guard' || f.st === 'blk') a = -1.2;
     const hx = f.x + f.face * 18 * kw;
@@ -339,7 +445,8 @@ export class Renderer {
     let ext = 0.35;
     if (m) {
       a = m.sw?.[0] ?? 0;
-      ext = f.mf <= m.s ? 0.1 : f.mf <= m.s + m.a ? 1 : Math.max(0.35, 1 - (f.mf - m.s - m.a) / m.r);
+      const pf = this.poseFrame(f);
+      ext = pf <= m.s ? 0.1 : pf <= m.s + m.a ? 1 : Math.max(0.35, 1 - (pf - m.s - m.a) / m.r);
     } else if (f.st === 'guard' || f.st === 'blk') {
       a = -1.3;
       ext = 0.5;
@@ -380,12 +487,30 @@ export class Renderer {
     cx.restore();
   }
 
+  /**
+   * The move frame a pose is drawn from. A cast holds the end-of-startup pose
+   * (the pose formulas count startup, active and recovery). With pose
+   * stepping (feel.pose = N), each phase's pose only changes every N frames,
+   * like sprite animation, but always snaps on the first frame of a phase,
+   * so the strike shows the frame it comes out.
+   */
+  private poseFrame(f: Fighter): number {
+    const m = f.mv;
+    if (!m) return f.mf;
+    const c = castOf(m);
+    const pf = f.mf <= m.s ? f.mf : f.mf <= m.s + c ? m.s : f.mf - c;
+    const n = feel.pose;
+    if (n <= 1) return pf;
+    const s0 = pf <= m.s ? 0 : pf <= m.s + m.a ? m.s : m.s + m.a;
+    return s0 + 1 + Math.floor((pf - s0 - 1) / n) * n;
+  }
+
   /** Weapon angle for a sword look, from the move's swing arc. */
   private swordAngle(f: Fighter): number {
     const m = f.mv;
     if (f.st === 'move' && m) {
       const sw = m.sw ?? [-1.4, 0.8];
-      const t = f.mf;
+      const t = this.poseFrame(f);
       if (m.spin && t > m.s) return -1.4 + (t - m.s) * 0.9;
       if (t <= m.s) return sw[0] - 0.7 * (t / m.s);
       if (t <= m.s + m.a) return sw[0] + (sw[1] - sw[0]) * ((t - m.s) / m.a);
@@ -398,8 +523,9 @@ export class Renderer {
   private clubAngle(f: Fighter): number {
     const m = f.mv;
     if (f.st === 'move' && m) {
-      if (f.mf <= m.s) return 0.9 - 3.1 * (f.mf / m.s);
-      if (f.mf <= m.s + m.a) return -2.2 + 3.1 * ((f.mf - m.s) / m.a);
+      const pf = this.poseFrame(f);
+      if (pf <= m.s) return 0.9 - 3.1 * (pf / m.s);
+      if (pf <= m.s + m.a) return -2.2 + 3.1 * ((pf - m.s) / m.a);
     }
     return 0.9;
   }
@@ -647,6 +773,19 @@ export class Renderer {
       };
       bar(y + 23, 7, p.hp, p.char.stats.hp, ko ? '#5a5368' : '#64b5ff');
       bar(y + 35, 5, p.tp, p.char.stats.tp, '#ffcf5a');
+      // Buffs: a small tag per stat after the name, its underline running down with the timer.
+      cx.font = `700 15px ${FONT}`;
+      let bx = x + 14 + cx.measureText(p.name).width;
+      cx.font = `700 10px ${FONT}`;
+      cx.textAlign = 'left';
+      for (const bf of p.buffs) {
+        const label = `${bf.stat.toUpperCase()}${bf.pct > 0 ? '↑' : '↓'}`;
+        const tw = cx.measureText(label).width + 8;
+        cx.fillStyle = bf.pct > 0 ? '#ffcf5a' : '#b68cff';
+        cx.fillText(label, bx + 4, y + 14);
+        cx.fillRect(bx + 4, y + 17, (tw - 8) * (bf.t / bf.max), 1.5);
+        bx += tw;
+      }
       cx.restore();
     });
   }

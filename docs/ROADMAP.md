@@ -133,7 +133,7 @@ lunge hang proj self hold every land fin crush sw`) and gains a few:
 | `elem?: 'phys' \| 'magic'` | Which attack and defence stats apply (2.5); default `phys` |
 | `reach?: number` | How far it hits, for AI and semi-auto. Derived from `box`/`proj` when absent |
 | `proj` (extended) | Still accepts a speed number; also `{ speed, vy, pierce, range, count, gap }` for arrows: angled shots, piercing, volleys |
-| `cast?: { frames, radius }` | Spell cast phase between startup and effect (3.5) |
+| `cast?: number` | Spell cast phase between startup and effect (3.5) |
 | `effect?: EffectDef` | What a spell spawns: an action (damage, heal, buff) on a shape (single, area, projectile); see 3.5 |
 | `spin?: boolean` | Render hint, replaces the `id === 'storm'` check |
 | `item?: true` | Marks the generic "use item" animation move |
@@ -921,6 +921,47 @@ walk; auto Wren backs off a Thornback while shooting it down.
 **Check:** full four-member party; interrupting a Hexmoth cast works; Ysolde's
 single heal lands on the weakest ally; Healing Circle heals the chosen ally and
 everyone near them; Frost Ring hits a group.
+
+**Shipped:** Ysolde (`caster`) and the Hexmoth enemy are data files on the
+same spell code. Moves gained `cast` (frames of a cast phase after startup, editable in the move table: cast circle
+under the caster, bar over its head, meter code `k`, broken by any unguarded
+hit with a burst and no release) and `effect` (`battle/effects.ts`): damage,
+heal or buff over `single` or `area`, at the caster, its target or the
+weakest ally, with pulses; spell bolts are `proj` with an orb look. Spells
+use M.ATK against M.DEF; buffs are timed stat changes (`statOf`) with a tag
+on the party panel. Ysolde: staff chain, overhead, low poke, push strike;
+Ember Bolt, Frost Ring, Mending Light, Ward Song (DEF +25 % for 10 s),
+Healing Circle and Spark Lance (learned), Starfall. Casts were first 18–48 frames, which felt
+far too quick; they're now about 2.5× that: Ember Bolt 45, Spark Lance 55,
+Mending Light 60, Frost Ring 75, Ward Song 90, Healing Circle 120, Starfall
+110, Hex Bolt 60, Gloom Pool 100. Hexmoth: Wing Swipe,
+Hex Bolt, Gloom Pool; it joins the Mossy Glade encounter. Party AI: casts
+from neutral when no enemy is within 150 px and no attack is coming, heals
+an ally below 55 % first (an area heal when several are hurt), otherwise
+half its lulls go to a damage spell that reaches or a buff nobody has; it
+doesn't cancel into spells in melee. "Broken" is a burst, not a text note.
+Checked in a sim: hitting a casting Hexmoth breaks it (no bolt); Mending
+Light heals only the weakest ally; Healing Circle heals the weakest and the
+ally next to them, not one far off; Frost Ring hits three bunched Skitters
+and not a far one; Ward Song buffs allies in range, who take less damage;
+auto Ysolde heals a hurt ally and keeps to her staff with a Skitter close.
+
+### Feel, then balance (lab)
+
+Asked for after M7: everything moved fast and bounced around next to 2D
+Tales' held-pose choppiness, and spells cast too quickly. Rather than guess
+at fixes, the lab gets feel settings, tried while playing and expected to
+take a lot of back and forth:
+
+- Pose stepping: each fighter's pose changes only every N frames (snapping
+  on each phase's first frame), like sprite animation; the game stays at 60.
+- Multipliers over the data: game speed, knockback, launch height, gravity,
+  walk speed, cast time. Saved (`lml-feel`), in the Lab settings card
+  (sliders) and the menu's Lab settings page (left / right).
+
+Once a mix feels right, its values go into the data files and the
+multipliers go back to 1. Then a balance pass: damage per second, damage per
+TP and range compared across the characters, as a lab readout.
 
 ### M8. Party AI strategies
 

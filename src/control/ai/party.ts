@@ -1,7 +1,8 @@
 import type { Battle } from '../../battle/battle';
 import type { Fighter } from '../../battle/fighter';
 import { artesOf } from '../../data/loadout';
-import { nextOf, phaseOf, reachOf, usableIn } from '../../data/moves';
+import { nextOf, phaseOf, reachOf, usableIn, type Move } from '../../data/moves';
+import { alive } from '../../battle/fighter';
 import { PARTY_AI, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../../engine/constants';
 import type { Controller } from '../intent';
 
@@ -30,6 +31,8 @@ export class PartyAI implements Controller {
   private threat = '';
   private threatSeen = 0;
   private guarding = false;
+  /** Rolled once per rest: below PARTY_AI.spellChance, this lull goes to a spell (heals don't wait for it). */
+  private castRoll = 0;
   /** An arte the player ordered from a shortcut (namespaced id), and frames left to get it out. */
   private ordered: { move: string; t: number } | null = null;
 
@@ -91,6 +94,7 @@ export class PartyAI implements Controller {
       this.plan = null;
       const [lo, hi] = PARTY_AI.rest;
       this.rest = lo + Math.floor(b.rng.next() * (hi - lo + 1));
+      this.castRoll = b.rng.next();
     }
     // Ranged: between combos, back off from an enemy that got too close (while there's room).
     const keep = f.char.keep;
@@ -100,6 +104,15 @@ export class PartyAI implements Controller {
       return;
     }
     const reach = this.baseReach(b, f);
+    // A caster heals whoever needs it, and casts from range, but not with an attack coming or an enemy close.
+    if (this.rest <= 0 && !key) {
+      const spell = this.spellFor(b, f, dist);
+      if (spell) {
+        this.plan = null;
+        b.queue(f, 'arte', null, toward, spell);
+        return;
+      }
+    }
     if (dist > reach) {
       it.h = toward;
       return;
@@ -171,11 +184,43 @@ export class PartyAI implements Controller {
     // artes that aren't switched off, and that still reach after the base hits
     // push the target back a little.
     const off = b.loadout.off[f.char.id] ?? [];
-    const usable = artesOf(f.char).filter((a) => !off.includes(a.id) && usableIn(a, false));
+    // Spells are cast from neutral at range (spellFor), not cancelled into up close.
+    const usable = artesOf(f.char).filter((a) => !off.includes(a.id) && usableIn(a, false) && !a.cast);
     const ids = (tier: number) => usable.filter((a) => a.tier === tier && reachOf(a) >= dist + 20).map((a) => `${f.char.id}.${a.id}`);
     const pickOne = (list: string[], chance: number) =>
       list.length && b.rng.next() < chance ? list[Math.floor(b.rng.next() * list.length)] : undefined;
     return { base, arte: pickOne(ids(1), PARTY_AI.arteChance), arc: pickOne(ids(2), PARTY_AI.arcaneChance) };
+  }
+
+  /**
+   * A spell to cast from neutral (namespaced id), if it's safe: no enemy
+   * within PARTY_AI.castSafe. A heal when an ally is low comes first;
+   * otherwise, sometimes, a damage spell that reaches the target or a buff
+   * nobody has yet.
+   */
+  private spellFor(b: Battle, f: Fighter, dist: number): string | undefined {
+    const off = b.loadout.off[f.char.id] ?? [];
+    const spells = artesOf(f.char).filter((a) => a.cast && !off.includes(a.id) && usableIn(a, false) && f.tp >= a.tp);
+    if (!spells.length) return undefined;
+    const near = b.opponents(f).some((o) => Math.abs(o.x - f.x) < PARTY_AI.castSafe);
+    if (near) return undefined;
+    const id = (m: Move) => `${f.char.id}.${m.id}`;
+    const allies = b.fighters.filter((a) => a.team === f.team && alive(a));
+    const low = allies.filter((a) => a.hp / a.char.stats.hp < PARTY_AI.healBelow);
+    const heals = spells.filter((s) => s.effect?.action === 'heal');
+    if (low.length && heals.length) {
+      // Several hurt: an area heal if there is one.
+      const area = heals.find((h) => h.effect!.shape === 'area');
+      return id(low.length > 1 && area ? area : heals[0]);
+    }
+    if (this.castRoll >= PARTY_AI.spellChance) return undefined;
+    const usable = spells.filter((s) => {
+      const e = s.effect;
+      if (e?.action === 'heal') return false;
+      if (e?.action === 'buff') return !allies.some((a) => a.buffs.some((x) => x.stat === e.buff!.stat));
+      return reachOf(s) >= dist;
+    });
+    return usable.length ? id(usable[Math.floor(b.rng.next() * usable.length)]) : undefined;
   }
 
   /** How close it closes in before attacking: inside its neutral base attack's reach. */

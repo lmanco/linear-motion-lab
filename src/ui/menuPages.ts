@@ -7,6 +7,7 @@ import {
   DUMMY_MODE_LABEL, DUMMY_MODES, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
   type SavedPresets, type TrainingSetup,
 } from '../data/training';
+import { clampFeel, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import type { ControlMode, LabOptions, Rules } from '../engine/types';
 import type { SetupChange } from './setup';
 import type { BattleMenu, MenuItem, MenuPage } from './menu';
@@ -48,7 +49,7 @@ export function mainPage(c: MenuContext): MenuPage {
       { label: 'Switch character', run: () => c.menu.push(switchPage(c)) },
       { label: 'Artes', detail: 'Control mode, slots, shortcuts', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
       { label: 'Training', detail: 'Who fights, rules', run: () => c.menu.push(trainingPage(c)) },
-      { label: 'Lab settings', detail: 'Hitboxes, speed, cancels', run: () => c.menu.push(labPage(c)) },
+      { label: 'Lab settings', detail: 'Hitboxes, cancels, feel', run: () => c.menu.push(labPage(c)) },
       { label: 'Close', run: () => c.menu.close() },
     ],
   };
@@ -320,7 +321,32 @@ function labPage(c: MenuContext): MenuPage {
         };
         return { label, detail: onOff(lab.opt[k]), adjust: toggle, run: () => (toggle(), c.menu.refresh()) };
       }),
+      ...(Object.keys(FEEL_RANGE) as (keyof Feel)[]).map((k, i): MenuItem => {
+        const r = FEEL_RANGE[k];
+        const set = (d: number) => {
+          // Wraps round at the ends, like the other settings.
+          const v = feel[k] + d * r.step;
+          feel[k] = v > r.max + 1e-6 ? r.min : v < r.min - 1e-6 ? r.max : clampFeel(k, v);
+          lab.changed();
+        };
+        return {
+          section: i === 0 ? 'Feel' : undefined,
+          label: FEEL_LABEL[k],
+          detail: feelText(k, feel[k]),
+          adjust: (d) => set(d),
+          run: () => (set(1), c.menu.refresh()),
+        };
+      }),
       {
+        label: 'Reset feel',
+        run: () => {
+          Object.assign(feel, DEFAULT_FEEL);
+          lab.changed();
+          c.menu.refresh();
+        },
+      },
+      {
+        section: 'Fight',
         label: 'Reset the fight',
         run: () => {
           lab.reset();

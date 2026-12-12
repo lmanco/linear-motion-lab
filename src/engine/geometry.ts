@@ -22,5 +22,5 @@ export function hitbox(e: Body, m: Move): Rect | null {
   return { x: e.face > 0 ? e.x + ox : e.x - ox - w, y: e.y + oy, w, h };
 }
 
-export const projectileBox = (x: number, y: number, kind: 'wave' | 'arrow' = 'wave'): Rect =>
+export const projectileBox = (x: number, y: number, kind: 'wave' | 'arrow' | 'orb' = 'wave'): Rect =>
   kind === 'arrow' ? { x: x - 16, y: y - 9, w: 32, h: 18 } : { x: x - 20, y: y - 15, w: 40, h: 30 };

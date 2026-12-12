@@ -1,14 +1,15 @@
 import type { Battle } from '../battle/battle';
 import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
 import { partyConfig } from '../data/party.config';
+import { clampFeel, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
-import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves, saveMute } from '../data/storage';
+import { clearBindings, clearMoves, loadMoves, saveBindings, saveFeel, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
 import type { LabOptions } from '../engine/types';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const PHASE_NAMES = { s: 'Startup', a: 'Active', r: 'Recovery' } as const;
+const PHASE_NAMES = { s: 'Startup', k: 'Casting', a: 'Active', r: 'Recovery' } as const;
 const STATE_NAMES = { free: 'Neutral', guard: 'Guard', blk: 'Blockstun', back: 'Backstep', hit: 'Hitstun', down: 'Knocked down', ko: 'Defeated', move: '' } as const;
 
 export interface PanelHooks {
@@ -56,6 +57,22 @@ export class Panel {
     this.setMute(opt.mute);
     $('bPause').addEventListener('click', () => {
       hooks.togglePause();
+      this.refocus();
+    });
+    this.renderFeel();
+    $('feel').addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement;
+      const k = el.dataset.feel as keyof Feel | undefined;
+      if (!k) return;
+      feel[k] = clampFeel(k, Number(el.value));
+      el.nextElementSibling!.textContent = feelText(k, feel[k]);
+      saveFeel();
+    });
+    $('feel').addEventListener('change', () => this.refocus());
+    $('bFeel').addEventListener('click', () => {
+      Object.assign(feel, DEFAULT_FEEL);
+      saveFeel();
+      this.renderFeel();
       this.refocus();
     });
     $('bReset').addEventListener('click', () => {
@@ -163,8 +180,19 @@ export class Panel {
     saveMute(m);
   }
 
+  /** The feel sliders, from the live settings. */
+  renderFeel(): void {
+    $('feel').innerHTML = (Object.keys(FEEL_RANGE) as (keyof Feel)[])
+      .map((k) => {
+        const r = FEEL_RANGE[k];
+        return `<label><span>${FEEL_LABEL[k]}</span><input type="range" data-feel="${k}" min="${r.min}" max="${r.max}" step="${r.step}" value="${feel[k]}" aria-label="${FEEL_LABEL[k]}"><output>${feelText(k, feel[k])}</output></label>`;
+      })
+      .join('');
+  }
+
   /** Brings the Lab settings checkboxes up to date after the menu changed them. */
   syncOptions(): void {
+    this.renderFeel();
     const o = this.g.opt;
     for (const [id, k] of [['oBox', 'box'], ['oSlow', 'slow'], ['oEnemyHp', 'enemyHp'], ['oWhiff', 'whiff'], ['oChain', 'freeChain']] as const)
       $<HTMLInputElement>(id).checked = o[k];
@@ -223,8 +251,8 @@ export class Panel {
     const prefix = `${this.charPick.value}.`;
     $('tb').innerHTML = ALL_DEFAULT_MOVES.filter(({ id }) => id.startsWith(prefix)).map(({ id }) => {
       const m = t[id];
-      const cells = EDITABLE.map(
-        (k) => `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${m[k]}" aria-label="${m.name} ${k}"></td>`,
+      const cells = EDITABLE.map((k) =>
+        m[k] === undefined ? '<td class="muted">—</td>' : `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${m[k]}" aria-label="${m.name} ${k}"></td>`,
       ).join('');
       return `<tr><td>${m.name}</td><td>${m.inp}</td><td><span class="tier t${m.tier}">${TIER_NAMES[m.tier]}</span></td>${cells}</tr>`;
     }).join('');
@@ -233,7 +261,7 @@ export class Panel {
   private onEdit(el: HTMLInputElement): void {
     const id = el.dataset.id as string | undefined;
     const k = el.dataset.k as EditableKey | undefined;
-    if (!id || !k || !this.g.moves[id]) return;
+    if (!id || !k || !this.g.moves[id] || this.g.moves[id][k] === undefined) return;
     const v = Math.round(Number(el.value));
     if (!Number.isFinite(v)) return;
     this.g.moves[id][k] = Math.max(minFor(k), Math.min(999, v));

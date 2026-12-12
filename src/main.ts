@@ -10,12 +10,13 @@ import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadControl, loadLoadout, loadMoves, loadMute, loadPresets, loadSetup, saveControl, saveLoadout, savePresets, saveSetup } from './data/storage';
+import { loadBindings, loadControl, loadLoadout, loadFeel, loadMoves, loadMute, loadPresets, loadSetup, saveControl, saveFeel, saveLoadout, savePresets, saveSetup } from './data/storage';
 import { battlePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
 import { SetupPanel, type SetupChange } from './ui/setup';
 import { SHORTCUT_DIRS } from './data/loadout';
 import { Sfx } from './engine/audio';
 import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
+import { feel } from './engine/feel';
 import { Input } from './engine/input';
 import type { ControlMode, LabOptions, TrainingSettings } from './engine/types';
 import { MODE_LABEL } from './ui/menuPages';
@@ -26,6 +27,7 @@ import { BattleMenu } from './ui/menu';
 import { mainPage } from './ui/menuPages';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
+loadFeel();
 const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
@@ -190,7 +192,14 @@ const menuContext = {
       setupPanel.render();
     },
   },
-  lab: { opt, changed: () => panel.syncOptions(), reset: () => game.reset() },
+  lab: {
+    opt,
+    changed: () => {
+      saveFeel();
+      panel.syncOptions();
+    },
+    reset: () => game.reset(),
+  },
   slotOf,
   modeOf: (id: string) => slotMode(slotOf(id)),
   setMode: (id: string, m: ControlMode) => {
@@ -316,7 +325,7 @@ function frame(now: number): void {
     // The battle waits while a target is picked or the menu is open.
     acc = 0;
   } else if (!paused) {
-    acc += dt * (opt.slow ? 0.5 : 1);
+    acc += dt * (opt.slow ? 0.5 : 1) * feel.speed;
     let n = 0;
     while (acc >= STEP_MS && n < 5) {
       game.update();

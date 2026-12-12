@@ -1,4 +1,4 @@
-export type Sound = 'swing' | 'hit' | 'block' | 'arte' | 'arcane' | 'land' | 'nope' | 'target' | 'victory' | 'defeat';
+export type Sound = 'swing' | 'hit' | 'block' | 'arte' | 'arcane' | 'land' | 'nope' | 'target' | 'victory' | 'defeat' | 'cast' | 'break' | 'heal';
 
 /** Every sound is synthesized with Web Audio, so there are no audio files to ship. */
 export class Sfx {
@@ -29,6 +29,9 @@ export class Sfx {
         case 'block': this.noise(t, 0.06, 3400, 0.25, 4); this.tone(t, 0.06, 1000, 760, 0.06, 'square'); break;
         case 'arte': this.tone(t, 0.2, 440, 880, 0.07, 'triangle'); break;
         case 'arcane': this.tone(t, 0.55, 220, 990, 0.07, 'sawtooth'); this.noise(t, 0.45, 500, 0.18, 0.6); break;
+        case 'cast': this.tone(t, 0.25, 660, 1320, 0.05, 'sine'); this.noise(t, 0.2, 4200, 0.06, 0.5); break;
+        case 'break': this.tone(t, 0.18, 900, 300, 0.07, 'square'); this.noise(t, 0.15, 2600, 0.2, 2); break;
+        case 'heal': [784, 988, 1175].forEach((hz, i) => this.tone(t + i * 0.05, 0.22, hz, hz, 0.04, 'sine')); break;
         case 'land': this.noise(t, 0.06, 260, 0.15, 1); break;
         case 'target': this.tone(t, 0.05, 1300, 1500, 0.04, 'triangle'); break;
         case 'victory': [523, 659, 784, 1047].forEach((hz, i) => this.tone(t + i * 0.11, 0.3, hz, hz, 0.06, 'triangle')); break;

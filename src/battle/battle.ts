@@ -1,5 +1,5 @@
 import type { CharacterDef, EnemyDef } from '../data/defs';
-import { phaseOf, projOf, type MoveTable } from '../data/moves';
+import { leadOf, phaseOf, projOf, type MoveTable } from '../data/moves';
 import type { Sfx } from '../engine/audio';
 import {
   BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, INTRO_FRAMES, INTRO_WALK, INTRO_WALK_FRAMES,
@@ -14,6 +14,7 @@ import { idleIntent, type Controller } from '../control/intent';
 import { stepHop, tryAct } from './actions';
 import { alive, createFighter, type Fighter } from './fighter';
 import { strike } from './hits';
+import { updateEffects, type Effect } from './effects';
 import { applyHits, findHits, stepFighter, type PendingHit } from './motion';
 import { emptyStats, type BattleStats } from './results';
 import type { Loadout } from '../data/loadout';
@@ -76,6 +77,8 @@ export class Battle {
   particles: Particle[] = [];
   numbers: DamageNumber[] = [];
   projectiles: Projectile[] = [];
+  /** Spell areas and marks on the field (battle/effects.ts). */
+  effects: Effect[] = [];
   meter: MeterCode[] = [];
   rng = new Rng(1);
 
@@ -112,6 +115,7 @@ export class Battle {
     this.controllers.clear();
     for (const f of this.fighters) this.assign(f);
     this.projectiles.length = 0;
+    this.effects.length = 0;
     this.particles.length = 0;
     this.numbers.length = 0;
     this.combo = { hits: 0, dmg: 0 };
@@ -351,10 +355,11 @@ export class Battle {
   /** True while f's current move can be cancelled into a higher tier (or its chain follow-up). */
   cancelOpen(f: Fighter): boolean {
     const m = f.mv;
-    if (f.st !== 'move' || !m || phaseOf(m, f.mf) === 's') return false;
+    const ph = f.st === 'move' && m ? phaseOf(m, f.mf) : 's';
+    if (!m || ph === 's' || ph === 'k') return false;
     // A base shot is still in flight when the window closes, so it doesn't wait for its hit.
     if (!(f.conf || this.opt.whiff || (m.tier === 0 && projOf(m)))) return false;
-    return f.mf <= m.s + m.a + Math.ceil(m.r * CANCEL_RECOVERY_FRACTION);
+    return f.mf <= leadOf(m) + m.a + Math.ceil(m.r * CANCEL_RECOVERY_FRACTION);
   }
 
   /** A fighter left hitstun or landed from a juggle: the party combo ends once no enemy is still in hitstun. */
@@ -428,6 +433,7 @@ export class Battle {
     for (const f of active) findHits(this, f, hits);
     applyHits(this, hits);
     this.updateProjectiles();
+    updateEffects(this);
     this.separate();
     this.updateEffects();
     if (this.controlled.stop === 0) this.pushMeter();

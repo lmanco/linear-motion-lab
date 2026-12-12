@@ -1,4 +1,6 @@
-import { phaseOf, projOf, type Move } from '../data/moves';
+import { leadOf, phaseOf, projOf, type Move } from '../data/moves';
+import { release } from './effects';
+import { feel } from '../engine/feel';
 import {
   AIR_STEER, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
   JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, RAIN_DRIFT, RAIN_HEIGHT, TRAINING_HP_REGEN,
@@ -47,7 +49,7 @@ export function stepFighter(b: Battle, f: Fighter): void {
       f.st = 'free';
       if (!f.air) {
         // Fighters that can't walk (the dummy) keep sliding off knockback instead of stopping dead.
-        if (f.char.motion.walk) f.vx = h * f.char.motion.walk;
+        if (f.char.motion.walk) f.vx = h * f.char.motion.walk * feel.walk;
         if (h) f.face = h > 0 ? 1 : -1;
         else if (turn) f.face = turn;
       } else if (h && AIR_STEER) {
@@ -62,9 +64,9 @@ export function stepFighter(b: Battle, f: Fighter): void {
   const sliding = f.st === 'hit' || f.st === 'down' || f.st === 'blk' || ((f.st === 'free' || f.st === 'guard') && !f.char.motion.walk);
   const hang = inMove && !!mv.hang && f.air && phaseOf(mv, f.mf) !== 'r';
   if (f.air) {
-    if (f.st === 'hit') f.vy += JUGGLE_GRAVITY + Math.min(JUGGLE_GRAVITY_MAX, f.juggle * JUGGLE_GRAVITY_PER_HIT);
+    if (f.st === 'hit') f.vy += (JUGGLE_GRAVITY + Math.min(JUGGLE_GRAVITY_MAX, f.juggle * JUGGLE_GRAVITY_PER_HIT)) * feel.gravity;
     else if (hang) f.vy *= 0.5;
-    else f.vy += GRAVITY;
+    else f.vy += GRAVITY * feel.gravity;
   }
   if (!f.air && (inMove || f.st === 'back')) {
     const dashing = inMove && !!mv.hold && phaseOf(mv, f.mf) === 'a';
@@ -115,7 +117,7 @@ function stepMove(b: Battle, f: Fighter, m: Move): void {
   f.mf++;
   const ph = phaseOf(m, f.mf);
 
-  if (f.mf === m.s + 1) {
+  if (f.mf === leadOf(m) + 1) {
     if (m.lunge && !f.air) f.vx = m.lunge * f.face * 1.6;
     if (m.self) {
       f.vx = m.self[0] * f.face;
@@ -124,16 +126,17 @@ function stepMove(b: Battle, f: Fighter, m: Move): void {
         f.air = true;
       }
     }
-    b.sfx.play('swing');
+    if (m.effect) release(b, f, m);
+    b.sfx.play(m.cast ? 'cast' : 'swing');
   }
   if (m.proj) fireShots(b, f, m);
   if (ph === 'a' && m.hold && m.self) f.vx = m.self[0] * f.face;
   if (m.land && ph === 'a') {
     // Stay active until landing, then jump straight to recovery.
-    if (f.air && f.mf === m.s + m.a) f.mf--;
-    else if (!f.air && f.mf > m.s + 1) f.mf = m.s + m.a;
+    if (f.air && f.mf === leadOf(m) + m.a) f.mf--;
+    else if (!f.air && f.mf > leadOf(m) + 1) f.mf = leadOf(m) + m.a;
   }
-  if (f.mf >= m.s + m.a + m.r) {
+  if (f.mf >= leadOf(m) + m.a + m.r) {
     f.st = 'free';
     f.mv = null;
   }
@@ -163,7 +166,7 @@ export function findHits(b: Battle, f: Fighter, out: PendingHit[]): void {
     if (!overlaps(box, hurtbox(d, d.char.body))) continue;
     f.hitLog.set(d.uid, f.mf);
     if (d.inv > 0) continue;
-    const isFinal = !!m.fin && f.mf > m.s + m.a - (m.every ?? 0);
+    const isFinal = !!m.fin && f.mf > leadOf(m) + m.a - (m.every ?? 0);
     out.push({ att: f, def: d, m, dir: f.face, fin: isFinal ? m.fin! : null, hx: d.x - f.face * 12, hy: d.y - 58 });
   }
 }
@@ -176,10 +179,10 @@ export function applyHits(b: Battle, hits: PendingHit[]): void {
 /** A projectile move's shots: the first on the first active frame, then one every `gap` frames. */
 function fireShots(b: Battle, f: Fighter, m: Move): void {
   const p = projOf(m)!;
-  const k = f.mf - (m.s + 1);
+  const k = f.mf - (leadOf(m) + 1);
   const gap = p.gap ?? 6;
   const count = p.count ?? 1;
-  if (k < 0 || k % gap !== 0 || k / gap >= count || f.mf > m.s + m.a) return;
+  if (k < 0 || k % gap !== 0 || k / gap >= count || f.mf > leadOf(m) + m.a) return;
   const base = { move: m, hit: false, owner: f.uid, team: f.team, mid: f.mid, kind: p.kind ?? 'arrow', pierce: !!p.pierce, struck: [] };
   if (p.rain) {
     // Rain on the target's area (or ahead), from above, spread evenly with a little jitter.

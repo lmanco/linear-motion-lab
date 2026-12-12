@@ -9,6 +9,7 @@
  */
 
 import type { Dir } from './defs';
+import { feel } from '../engine/feel';
 
 /** 0 = base attack, 1 = base arte, 2 = arcane arte. Cancels must go up a tier. */
 export type Tier = 0 | 1 | 2;
@@ -83,6 +84,14 @@ export interface Move {
   bs?: number;
   /** Pushback on the guarding target; default 1.3 × kx. */
   bpush?: number;
+  /**
+   * A spell's cast phase in frames, between startup and release: the cast circle and
+   * bar show, guarding isn't possible, and a hit (not a guarded one) breaks
+   * it (TP already spent is lost). Spells deal M.ATK against M.DEF.
+   */
+  cast?: number;
+  /** What a spell does on release, besides a projectile (`proj`): see EffectDef. */
+  effect?: EffectDef;
   /** Render hint: sword swing arc in radians [start, end]. 0 = forward, negative = up. */
   sw?: [number, number];
   /** Render hint: full spinning swing while active. */
@@ -110,8 +119,34 @@ export interface ProjDef {
   gap?: number;
   /** Falls on the target's area from above instead, spread across this many pixels. */
   rain?: number;
-  /** Render hint (default 'arrow'; a plain speed is a 'wave'). */
-  kind?: 'wave' | 'arrow';
+  /** Render hint (default 'arrow'; a plain speed is a 'wave'; 'orb' for spells). */
+  kind?: 'wave' | 'arrow' | 'orb';
+}
+
+export type Stat = 'atk' | 'def' | 'matk' | 'mdef';
+
+/**
+ * A spell's effect: an action over a shape. Damage uses the move's own
+ * frame data (dmg, stun, knockback) against opponents; heal and buff reach
+ * allies. A projectile spell uses `proj` instead.
+ */
+export interface EffectDef {
+  action: 'damage' | 'heal' | 'buff';
+  /** single: one fighter; area: everyone on the affected side within `radius`. */
+  shape: 'single' | 'area';
+  /**
+   * Who it's on, or where an area is centred: the caster, its target, or the
+   * ally with the lowest HP ratio (default: target for damage, ally otherwise).
+   */
+  at?: 'self' | 'target' | 'ally';
+  radius?: number;
+  /** Heal: HP restored at M.ATK 100 (scaled by the caster's M.ATK). */
+  power?: number;
+  /** Buff: a stat raised by pct percent for this many frames. */
+  buff?: { stat: Stat; pct: number; frames: number };
+  /** Areas: how many times they take effect (default 1), every this many frames. */
+  pulses?: number;
+  every?: number;
 }
 
 /** A move's projectile as a ProjDef, if it fires one. */
@@ -120,9 +155,10 @@ export const projOf = (m: Move): ProjDef | undefined => (typeof m.proj === 'numb
 export type MoveTable = Record<string, Move>;
 
 /** Fields the move table in the page lets you edit. */
-export const EDITABLE = ['s', 'a', 'r', 'dmg', 'stun', 'tp'] as const;
+/** 'cast' only for spells (moves that have one): it's left out of the others. */
+export const EDITABLE = ['s', 'cast', 'a', 'r', 'dmg', 'stun', 'tp'] as const;
 export type EditableKey = (typeof EDITABLE)[number];
-export const minFor = (k: EditableKey): number => (k === 's' || k === 'a' ? 1 : 0);
+export const minFor = (k: EditableKey): number => (k === 's' || k === 'a' || k === 'cast' ? 1 : 0);
 
 export const TIER_NAMES = ['Base attack', 'Base arte', 'Arcane arte'] as const;
 
@@ -138,6 +174,10 @@ export function nextOf(m: Move, dir: Dir): string | undefined {
  * body. Used by AI (and later semi-auto) to judge range.
  */
 export function reachOf(m: Move): number {
+  const e = m.effect;
+  // Heals and buffs aren't aimed at the target: cast from anywhere.
+  if (e && e.action !== 'damage') return 9999;
+  if (e) return (e.at ?? 'target') === 'self' ? (e.radius ?? 0) + 10 : 520;
   const p = projOf(m);
   if (p) return p.rain ? 520 : Math.min(600, p.speed * (p.range ?? 70));
   const box = m.box ? m.box[0] + m.box[2] : 0;
@@ -149,6 +189,11 @@ export function reachOf(m: Move): number {
 /** Whether an arte can be used in the air (air true) or on the ground (always: air artes hop first). */
 export const usableIn = (m: Move, air: boolean): boolean => !air || !!m.air;
 
-export type Phase = 's' | 'a' | 'r';
-export const phaseOf = (m: Move, f: number): Phase => (f <= m.s ? 's' : f <= m.s + m.a ? 'a' : 'r');
-export const totalFrames = (m: Move): number => m.s + m.a + m.r;
+/** s: startup, k: casting, a: active (from the release), r: recovery. */
+export type Phase = 's' | 'k' | 'a' | 'r';
+/** Frames before the move goes active (or a spell is released): startup plus any cast. */
+export const leadOf = (m: Move): number => m.s + castOf(m);
+/** A spell's cast frames with the lab's cast-time setting applied. */
+export const castOf = (m: Move): number => (m.cast ? Math.max(1, Math.round(m.cast * feel.cast)) : 0);
+export const phaseOf = (m: Move, f: number): Phase => (f <= m.s ? 's' : f <= leadOf(m) ? 'k' : f <= leadOf(m) + m.a ? 'a' : 'r');
+export const totalFrames = (m: Move): number => leadOf(m) + m.a + m.r;

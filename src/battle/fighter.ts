@@ -1,5 +1,5 @@
 import type { CharacterDef, DirSlots, EnemyDef, Slots } from '../data/defs';
-import type { Move } from '../data/moves';
+import type { Move, Stat } from '../data/moves';
 import { GROUND_Y } from '../engine/constants';
 import type { Action, Body, Team } from '../engine/types';
 import { idleIntent, type Intent } from '../control/intent';
@@ -62,7 +62,21 @@ export interface Fighter extends Body {
   hop: { move: string; face?: -1 | 1; t: number } | null;
   /** Recent damage taken, newest last (enemies use it to pick who to chase). */
   hurtBy: Hurt[];
+  /** Timed stat changes from spells. */
+  buffs: Buff[];
 }
+
+/** A timed stat change: pct percent on one stat, frames left, and how long it was cast for (for the HUD). */
+export interface Buff {
+  stat: Stat;
+  pct: number;
+  t: number;
+  max: number;
+}
+
+/** A stat with buffs applied. */
+export const statOf = (f: Fighter, s: Stat): number =>
+  f.char.stats[s] * (1 + f.buffs.reduce((sum, b) => (b.stat === s ? sum + b.pct : sum), 0) / 100);
 
 /** Still in the fight: not defeated or on the way out. */
 export const alive = (f: Fighter): boolean => !f.dying && f.st !== 'ko';
@@ -82,6 +96,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
-    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null,
+    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [],
   };
 }

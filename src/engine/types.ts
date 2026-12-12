@@ -21,7 +21,7 @@ export interface Projectile {
   y: number;
   vx: number;
   vy: number;
-  kind: 'wave' | 'arrow';
+  kind: 'wave' | 'arrow' | 'orb';
   /** Passes through; uids it already hit. */
   pierce: boolean;
   struck: number[];
@@ -117,4 +117,5 @@ export interface Action {
 export type ControlMode = 'manual' | 'semi' | 'auto';
 
 /** One cell of the frame meter. */
-export type MeterCode = 'i' | 's' | 'a' | 'r' | 'c' | 'v' | 'h' | 'g';
+/** Frame meter: idle, startup, cast (k), active, recovery, cancel window, invulnerable, hitstun, guard. */
+export type MeterCode = 'i' | 's' | 'k' | 'a' | 'r' | 'c' | 'v' | 'h' | 'g';
