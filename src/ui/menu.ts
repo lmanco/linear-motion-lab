@@ -88,7 +88,7 @@ export class BattleMenu {
 
   /** Redraws the current page in place, keeping focus where it was (after a toggle). */
   refresh(): void {
-    this.render(Math.max(0, this.focused()));
+    this.render(Math.max(0, this.focused()), true);
   }
 
   private focused(): number {
@@ -165,9 +165,11 @@ export class BattleMenu {
     return true;
   }
 
-  private render(focus: number): void {
+  /** Draws the top page, focusing item `focus`; keepScroll (a redraw in place) keeps the list where it was scrolled. */
+  private render(focus: number, keepScroll = false): void {
     const page = this.stack[this.stack.length - 1];
     if (!page) return;
+    const scrolled = keepScroll ? this.root.querySelector('.bbox')?.scrollTop ?? 0 : 0;
     const box = document.createElement('div');
     box.className = 'bbox';
     const h = document.createElement('h2');
@@ -221,7 +223,15 @@ export class BattleMenu {
       (items.some((it) => it.adjust) ? ', left / right change a setting' : '');
     box.append(h, list, hint);
     this.root.replaceChildren(box);
+    box.scrollTop = scrolled;
     const first = this.buttons.slice(focus).find((x) => !x.disabled) ?? this.buttons.find((x) => !x.disabled);
     first?.focus({ preventScroll: true });
+    // Keep the focused item in view inside the box (a page opened deep in its list), without scrolling the page.
+    if (first) {
+      const r = first.getBoundingClientRect();
+      const v = box.getBoundingClientRect();
+      if (r.top < v.top) box.scrollTop -= v.top - r.top + 8;
+      else if (r.bottom > v.bottom) box.scrollTop += r.bottom - v.bottom + 8;
+    }
   }
 }
