@@ -44,6 +44,7 @@ export function strike(
   const seen = att === b.controlled || def === b.controlled;
   const guarding = !def.air && (def.st === 'guard' || def.st === 'blk') && def.face === -dir;
   if (confirms) att.conf = true;
+  def.hitBy = att.uid;
 
   if (guarding && !m.crush) {
     const bs = m.bs ?? Math.round(m.stun * BLOCKSTUN_FRACTION);
@@ -97,7 +98,8 @@ export function strike(
     b.combo.hits++;
     b.combo.dmg += dmg;
   }
-  if (def.st !== 'hit') def.juggle = 0;
+  // A new combo, unless it was hit again soon after getting free (combo memory).
+  if (def.st !== 'hit' && b.frame - def.freeAt > feel.comboMemory) def.juggle = 0;
   def.juggle++;
   const ed = def.char as EnemyDef;
   const d = ed.decay ?? HITSTUN_DECAY;

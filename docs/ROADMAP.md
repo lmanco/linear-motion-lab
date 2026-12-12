@@ -988,6 +988,14 @@ TP and range compared across the characters, as a lab readout.
   Thornback Stomp / Shoulder Charge (up is Root Heave), Hexmoth Updraft /
   Dust Sweep / Wing Buffet.
 
+### Done early: combo rules
+
+- Lab settings (card and menu, saved with the feel settings): wall push,
+  combo memory, wake-up invulnerability and a post-combo pause, each off
+  at 0. They stop the wall loops (a chain or Rising Slash looping on a
+  cornered enemy with 1 to 5 free frames between loops). Defaults: wall
+  push ×1, memory 20, wake-up 20, pause 15 frames.
+
 ### M8. Party AI strategies
 
 - Aggressive / defensive / support from 3.7, set from the lab panel until M9.

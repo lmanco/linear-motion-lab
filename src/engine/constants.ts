@@ -27,6 +27,8 @@ export const AIR_STEER = 0;
 export const BACKSTEP_JUMP_GRACE = 2;
 /** How far from the stage edges a body's centre stays, per team. */
 export const STAGE_MARGIN = { party: 20, enemy: 22 } as const;
+/** Wall push only moves an attacker this close to the one it pushed into the wall (not a shooter across the stage). */
+export const WALL_PUSH_REACH = 170;
 /** Width two grounded bodies keep between their centres. */
 export const BODY_GAP = 44;
 

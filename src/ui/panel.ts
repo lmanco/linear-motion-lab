@@ -1,7 +1,7 @@
 import type { Battle } from '../battle/battle';
 import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
 import { partyConfig } from '../data/party.config';
-import { clampFeel, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
+import { clampFeel, COMBO_RULES, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveFeel, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
@@ -185,7 +185,11 @@ export class Panel {
     $('feel').innerHTML = (Object.keys(FEEL_RANGE) as (keyof Feel)[])
       .map((k) => {
         const r = FEEL_RANGE[k];
-        return `<label><span>${FEEL_LABEL[k]}</span><input type="range" data-feel="${k}" min="${r.min}" max="${r.max}" step="${r.step}" value="${feel[k]}" aria-label="${FEEL_LABEL[k]}"><output>${feelText(k, feel[k])}</output></label>`;
+        const head =
+          k === COMBO_RULES[0]
+            ? `<h3 class="sub">Combo rules</h3><p class="note">How a combo ends and what the one hit gets afterwards; 0 turns each off. Wall push: knockback the target can't take at the stage edge pushes you back. Combo memory: a hit this soon after it got free carries on the combo (hitstun decay keeps counting). Wake-up invulnerability: after a knockdown. Post-combo pause: enemies on their own AI guard at once for this long after hitstun or a knockdown.</p>`
+            : '';
+        return `${head}<label><span>${FEEL_LABEL[k]}</span><input type="range" data-feel="${k}" min="${r.min}" max="${r.max}" step="${r.step}" value="${feel[k]}" aria-label="${FEEL_LABEL[k]}"><output>${feelText(k, feel[k])}</output></label>`;
       })
       .join('');
   }

@@ -7,7 +7,7 @@ import {
   enemy, enemySummary, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_ENEMIES, REPEAT_EVERY, repeatMoves, RULE_LABEL, setInParty, STAGE_LABEL,
   type SavedPresets, type TrainingSetup,
 } from '../data/training';
-import { clampFeel, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
+import { clampFeel, COMBO_RULES, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import type { ControlMode, LabOptions, Rules } from '../engine/types';
 import type { SetupChange } from './setup';
 import type { BattleMenu, MenuItem, MenuPage } from './menu';
@@ -457,7 +457,7 @@ function labPage(c: MenuContext): MenuPage {
           lab.changed();
         };
         return {
-          section: i === 0 ? 'Feel' : undefined,
+          section: i === 0 ? 'Feel' : k === COMBO_RULES[0] ? 'Combo rules' : undefined,
           label: FEEL_LABEL[k],
           detail: feelText(k, feel[k]),
           adjust: (d) => set(d),
@@ -465,7 +465,7 @@ function labPage(c: MenuContext): MenuPage {
         };
       }),
       {
-        label: 'Reset feel',
+        label: 'Reset feel and combo rules',
         run: () => {
           Object.assign(feel, DEFAULT_FEEL);
           lab.changed();

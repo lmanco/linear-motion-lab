@@ -66,6 +66,10 @@ export interface Fighter extends Body {
   buffs: Buff[];
   /** Enemies: which entry of the setup's enemy list it is (respawns keep it); -1 for the party. */
   spot: number;
+  /** Frame it last got out of hitstun or knockdown (combo memory, post-combo pause). */
+  freeAt: number;
+  /** Uid of whoever hit it last, guarded or not (wall push moves them back). */
+  hitBy: number;
 }
 
 /** A timed stat change: pct percent on one stat, frames left, and how long it was cast for (for the HUD). */
@@ -98,6 +102,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
-    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [], spot: -1,
+    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [], spot: -1, freeAt: -1e9, hitBy: -1,
   };
 }

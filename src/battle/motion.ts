@@ -3,7 +3,7 @@ import { release } from './effects';
 import { feel } from '../engine/feel';
 import {
   AIR_STEER, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
-  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, RAIN_DRIFT, RAIN_HEIGHT, TRAINING_HP_REGEN,
+  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, RAIN_DRIFT, RAIN_HEIGHT, STAGE_MARGIN, TRAINING_HP_REGEN, WALL_PUSH_REACH,
 } from '../engine/constants';
 import { hitbox, hurtbox, overlaps } from '../engine/geometry';
 import type { Battle } from './battle';
@@ -13,6 +13,10 @@ import { strike } from './hits';
 /** Leaves hitstun, blockstun or knockdown: straight into guard if guard is held, or KO if defeated. */
 function recover(b: Battle, f: Fighter): void {
   const wasHit = f.st === 'hit';
+  const wasDown = f.st === 'down';
+  if (wasHit || wasDown) f.freeAt = b.frame;
+  // Getting up from a knockdown: a moment no one can hit it (wake-up invulnerability).
+  if (wasDown && !f.dying) f.inv = Math.max(f.inv, feel.wakeInv);
   if (f.dying) {
     f.st = 'ko';
     f.t = KO_FADE;
@@ -74,6 +78,7 @@ export function stepFighter(b: Battle, f: Fighter): void {
   }
   f.x += f.vx;
   f.y += f.vy;
+  wallPush(b, f);
   // Knockback slides: full speed on the first frame, then friction.
   if (!f.air && sliding) f.vx *= GROUND_FRICTION;
 
@@ -111,6 +116,23 @@ export function stepFighter(b: Battle, f: Fighter): void {
   } else if (f.st === 'blk' || f.st === 'down') {
     if (--f.t <= 0) recover(b, f);
   }
+}
+
+/**
+ * Wall push: a fighter knocked (or guard-pushed) into the stage edge stops
+ * there, and what's left of its knockback moves whoever hit it back instead,
+ * if they're on the ground and close by. Its slide on the ground then fades
+ * with friction, as the knockback would have.
+ */
+function wallPush(b: Battle, f: Fighter): void {
+  if (!feel.wallPush || !f.vx || !(f.st === 'hit' || f.st === 'down' || f.st === 'blk' || f.st === 'guard')) return;
+  const m = STAGE_MARGIN[f.team];
+  const into = f.vx > 0 ? f.x > b.stage.r - m : f.x < b.stage.l + m;
+  if (!into) return;
+  const a = b.byUid(f.hitBy);
+  if (a && a.team !== f.team && !a.air && Math.sign(f.x - a.x) === Math.sign(f.vx) && Math.abs(f.x - a.x) < WALL_PUSH_REACH)
+    a.vx = -f.vx * feel.wallPush;
+  f.vx = 0;
 }
 
 function stepMove(b: Battle, f: Fighter, m: Move): void {

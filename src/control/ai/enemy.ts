@@ -3,6 +3,7 @@ import type { Fighter } from '../../battle/fighter';
 import type { Behaviour, Dir } from '../../data/defs';
 import { nextOf, phaseOf, reachOf, usableIn } from '../../data/moves';
 import { AGGRO_SWITCH, AGGRO_WINDOW } from '../../engine/constants';
+import { feel } from '../../engine/feel';
 import type { Aim } from '../../engine/types';
 import type { Controller } from '../intent';
 
@@ -68,8 +69,10 @@ export class EnemyAI implements Controller {
 
     // Guard what it sees coming, once it has had time to react. While stuck in
     // hitstun it watches the next attack: when the stun runs out (combo gaps,
-    // from hitstun decay) it can come out guarding with no reaction delay.
+    // from hitstun decay) it can come out guarding with no reaction delay; so
+    // can an attack that starts just after (the post-combo pause).
     const stuck = f.st !== 'free' && f.st !== 'guard';
+    const justFree = b.frame - f.freeAt < feel.pause;
     const key = this.threatKey(b, f);
     if (key !== this.threat) {
       this.threat = key;
@@ -77,7 +80,7 @@ export class EnemyAI implements Controller {
       this.guardRolled = false;
       this.guarding = false;
     }
-    if (key && !this.guardRolled && (stuck || f.clock - this.threatSeen >= this.be.reaction)) {
+    if (key && !this.guardRolled && (stuck || justFree || f.clock - this.threatSeen >= this.be.reaction)) {
       this.guardRolled = true;
       this.guarding = b.rng.next() < this.be.guardChance;
     }
