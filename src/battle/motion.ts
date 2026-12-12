@@ -27,7 +27,7 @@ export function stepFighter(b: Battle, f: Fighter): void {
   if (f.inv > 0) f.inv--;
   if (f.flash > 0) f.flash--;
   if (f.sq > 0) f.sq--;
-  if (b.isTraining && f.team === 'party') f.hp = Math.min(f.char.stats.hp, f.hp + TRAINING_HP_REGEN);
+  if (b.rules.regen && f.team === 'party' && f.st !== 'ko') f.hp = Math.min(f.char.stats.hp, f.hp + TRAINING_HP_REGEN);
   if (f.st === 'ko') {
     f.t--;
     return;

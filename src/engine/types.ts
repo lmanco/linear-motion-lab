@@ -69,9 +69,27 @@ export interface LabOptions {
 
 export type DummyMode = 'stand' | 'guard' | 'swing';
 
-/** Settings of the training room. */
+/** What real enemies do: their own AI, stand still, always guard, or attack without guarding or holding back. */
+export type EnemyMode = 'ai' | 'stand' | 'guard' | 'attack';
+
+/** How the enemies behave; read live, so changes apply at once. */
 export interface TrainingSettings {
   dummyMode: DummyMode;
+  enemyMode: EnemyMode;
+}
+
+/** The rules of a fight: the training room has them all relaxed, a battle has them all real. */
+export interface Rules {
+  /** Party HP and TP refill over time. */
+  regen: boolean;
+  /** Party members can be KO'd (otherwise HP stops at 1). */
+  partyKo: boolean;
+  /** Enemies lose HP (the dummy never does). */
+  enemyDamage: boolean;
+  /** KO'd enemies come back where they started (when there's no win or lose). */
+  respawn: boolean;
+  /** A real fight: walk-in intro, victory or defeat when a side is down, then results. */
+  outcome: boolean;
 }
 
 export type ActionKind = 'atk' | 'arte' | 'jump' | 'back';

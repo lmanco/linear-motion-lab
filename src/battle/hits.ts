@@ -146,16 +146,17 @@ function defeat(b: Battle, def: Fighter): void {
     if (def === b.controlled) b.switchTo();
     return;
   }
-  if (!b.isTraining)
-    for (const p of b.fighters)
-      if (p.team === 'party' && alive(p)) p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
+  for (const p of b.fighters)
+    if (p.team === 'party' && alive(p)) p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
 }
 
 /** HP loss, the aggro log and TP gain for a hit that landed (staggering or not). */
 function hurt(b: Battle, att: Fighter, def: Fighter, m: Move, dmg: number): void {
-  // The dummy never loses HP, and nobody in the party is KO'd in the training room.
-  if (!(def.char as EnemyDef).dummy) def.hp = Math.max(b.isTraining && def.team === 'party' ? 1 : 0, def.hp - dmg);
+  // The dummy never loses HP; enemies only with that rule on; party HP stops at 1 unless they can be KO'd.
+  const party = def.team === 'party';
+  if (!(def.char as EnemyDef).dummy && (party || b.rules.enemyDamage))
+    def.hp = Math.max(party && !b.rules.partyKo ? 1 : 0, def.hp - dmg);
   def.hurtBy.push({ uid: att.uid, dmg, f: b.frame });
   while (def.hurtBy.length && b.frame - def.hurtBy[0].f > AGGRO_WINDOW) def.hurtBy.shift();
-  if (!b.isTraining && att.team === 'party' && m.tier === 0) att.tp = Math.min(att.char.stats.tp, att.tp + att.char.tpOnHit);
+  if (att.team === 'party' && m.tier === 0) att.tp = Math.min(att.char.stats.tp, att.tp + att.char.tpOnHit);
 }

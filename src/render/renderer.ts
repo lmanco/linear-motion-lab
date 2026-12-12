@@ -75,7 +75,7 @@ export class Renderer {
     for (const f of order) {
       if (f.team === 'party') this.drawFighter(f);
     }
-    if (!g.isTraining || g.picking) this.drawMarkers(g);
+    this.drawMarkers(g);
     this.drawParticles(g);
     this.drawNumbers(g);
     if (g.opt.box) this.drawBoxes(g);

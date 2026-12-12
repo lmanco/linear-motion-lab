@@ -1,16 +1,18 @@
 import './style.css';
 import { Battle, type BattleSetup } from './battle/battle';
 import type { Fighter } from './battle/fighter';
-import { DummyController } from './control/ai/dummy';
+import { DummyController, HoldController } from './control/ai/dummy';
 import { EnemyAI } from './control/ai/enemy';
 import { PartyAI } from './control/ai/party';
 import { idleController, type Controller } from './control/intent';
-import type { EnemyDef } from './data/defs';
+import type { Behaviour, EnemyDef } from './data/defs';
 import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadControl, loadLoadout, loadMoves, loadMute, loadTrainee, saveControl, saveLoadout, saveTrainee } from './data/storage';
+import { loadBindings, loadControl, loadLoadout, loadMoves, loadMute, loadPresets, loadSetup, saveControl, saveLoadout, savePresets, saveSetup } from './data/storage';
+import { battlePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
+import { SetupPanel, type SetupChange } from './ui/setup';
 import { SHORTCUT_DIRS } from './data/loadout';
 import { Sfx } from './engine/audio';
 import { PARTY_SPACING, STEP_MS, TARGET_HOLD_MS, TRAINING_STAGE } from './engine/constants';
@@ -25,7 +27,6 @@ import { mainPage } from './ui/menuPages';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false };
-const training: TrainingSettings = { dummyMode: 'stand' };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
 // Control mode per formation slot: whoever stands in it gets it. Defaults:
@@ -34,31 +35,80 @@ const control = loadControl();
 const slotMode = (i: number): ControlMode => control[i] ?? (i <= 0 ? 'semi' : 'auto');
 const human = new HumanController(input, (f) => slotMode(game.slotOf(f)));
 
-// Training room (default) or a battle (#battle). The party is every configured member whose character exists.
-const mode: 'training' | 'battle' = location.hash === '#battle' ? 'battle' : 'training';
+// The roster: every configured party member whose character exists.
 const roster = partyConfig().filter((s) => CHARACTERS[s.char]);
+const rosterIds = roster.map((s) => s.char);
+const nameOf = (id: string) => roster.find((s) => s.char === id)?.name ?? id;
 const encounter = ENCOUNTERS[0];
-// Training is one member at a time (the switch button changes who).
-let trainee = Math.min(loadTrainee(), roster.length - 1);
 // Arte slots and shortcuts, for every configured member (first is the lead).
 const loadout = loadLoadout(roster.map((s) => CHARACTERS[s.char]));
-const trainingParty = () => [{ char: CHARACTERS[roster[trainee].char], name: roster[trainee].name, x: 330 }];
-const setup: BattleSetup =
-  mode === 'training'
-    ? {
-        party: trainingParty(),
-        enemies: [{ char: ENEMIES.dummy, x: 600 }],
-        training: true,
-        stage: TRAINING_STAGE,
-        loadout,
-      }
-    : {
-        party: roster.map((s, i) => ({ char: CHARACTERS[s.char], name: s.name, x: encounter.partyX - i * PARTY_SPACING })),
-        enemies: encounter.enemies.map((e) => ({ char: ENEMIES[e.char], x: e.x })),
-        training: false,
-        stage: encounter.stage,
-        loadout,
-      };
+
+// Training is the only mode: its setup (party, enemies, stage, rules) runs
+// from the training room to a full battle. Old #battle links load the battle preset.
+const t: TrainingSetup = loadSetup(rosterIds, Object.keys(ENEMIES));
+if (location.hash === '#battle') {
+  usePreset(battlePreset(rosterIds, encounter));
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const training: TrainingSettings = { dummyMode: t.dummyMode, enemyMode: t.enemyMode };
+const setup: BattleSetup = { party: [], enemies: [], rules: t.rules, stage: TRAINING_STAGE, loadout };
+buildSetup();
+
+/** The battle's starting line-up from the training setup. */
+function buildSetup(): void {
+  const pos = layout(t, PARTY_SPACING);
+  setup.party = t.party.map((c, i) => ({ char: CHARACTERS[c], name: nameOf(c), x: pos.party[i] }));
+  setup.enemies = t.enemies.map((e, i) => ({ char: ENEMIES[e], x: pos.enemies[i] }));
+  setup.stage = t.stage === 'room' ? TRAINING_STAGE : encounter.stage;
+}
+
+/** Copies a preset into the setup (the rules object stays the same one, which the battle holds). */
+function usePreset(p: TrainingSetup): void {
+  Object.assign(t.rules, p.rules);
+  t.party = p.party;
+  t.enemies = p.enemies;
+  t.stage = p.stage;
+  t.enemyMode = p.enemyMode;
+  t.dummyMode = p.dummyMode;
+  saveSetup(t);
+}
+
+// Setups you saved as presets, with the slots' control modes.
+const saved = loadPresets(rosterIds, Object.keys(ENEMIES));
+const savedPresets: SavedPresets = {
+  names: () => saved.map((p) => p.name),
+  load: (i) => {
+    const p = saved[i];
+    if (!p) return;
+    usePreset(structuredClone(p.setup));
+    control.length = 0;
+    control.push(...p.control);
+    saveControl(control);
+  },
+  save: (name) => {
+    saved.push({ name: name?.trim() || `Preset ${saved.length + 1}`, setup: structuredClone(t), control: [...control] });
+    savePresets(saved);
+  },
+  overwrite: (i) => {
+    if (!saved[i]) return;
+    saved[i] = { name: saved[i].name, setup: structuredClone(t), control: [...control] };
+    savePresets(saved);
+  },
+  remove: (i) => {
+    saved.splice(i, 1);
+    savePresets(saved);
+  },
+};
+
+/** "Attack only": its own AI without guarding, backing off or waiting around. */
+const relentless = (be: Behaviour): Behaviour => ({
+  ...be,
+  guardChance: 0,
+  retaliate: 1,
+  keepDistance: 0,
+  weights: { approach: Math.max(1, be.weights.approach), attack: be.weights.attack, keepAway: 0, wait: 0 },
+});
+
 const dummyAi = new DummyController(training);
 const controllerFor = (f: Fighter, b: Battle): Controller => {
   // On Auto, party AI plays the one you control too.
@@ -70,7 +120,13 @@ const controllerFor = (f: Fighter, b: Battle): Controller => {
     return f === b.controlled ? human : idleController;
   }
   const be = (f.char as EnemyDef).behaviour;
-  return be ? new EnemyAI(be, f.uid) : dummyAi;
+  if (!be) return dummyAi;
+  switch (training.enemyMode) {
+    case 'stand': return new HoldController(false);
+    case 'guard': return new HoldController(true);
+    case 'attack': return new EnemyAI(relentless(be), f.uid);
+    default: return new EnemyAI(be, f.uid);
+  }
 };
 
 /**
@@ -83,12 +139,11 @@ function slotOf(id: string): number {
   return order.indexOf(id);
 }
 
-/** Training: train with roster member i. */
-function train(i: number): void {
-  trainee = i;
-  saveTrainee(trainee);
-  setup.party = trainingParty();
-  game.reset();
+/** Keeps the saved formation in step after a switch (the one you control moved to the first slot). */
+function formationChanged(): void {
+  const order = game.fighters.filter((f) => f.team === 'party').map((f) => f.char.id);
+  t.party = order;
+  saveSetup(t);
 }
 
 /**
@@ -109,10 +164,6 @@ function useShortcut(k: number): void {
   }
 }
 const game = new Battle(loadMoves(), opt, training, sfx, setup, controllerFor);
-document.body.dataset.mode = mode;
-for (const el of document.querySelectorAll<HTMLAnchorElement>('[data-mode]'))
-  el.setAttribute('aria-current', String(el.dataset.mode === mode));
-window.addEventListener('hashchange', () => location.reload());
 const renderer = new Renderer(canvas);
 const results = new ResultsPanel(document.getElementById('arena')!, () => {
   results.hide();
@@ -128,6 +179,18 @@ const menuContext = {
   roster: roster.map((s) => ({ def: CHARACTERS[s.char], name: s.name })),
   loadout,
   saveLoadout: () => saveLoadout(loadout),
+  formationChanged,
+  training: {
+    t,
+    enemies: Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name })),
+    presets: { room: () => usePreset(roomPreset(t.party[0])), battle: () => usePreset(battlePreset(rosterIds, encounter)) },
+    saved: savedPresets,
+    changed: (what: SetupChange) => {
+      setupChanged(what);
+      setupPanel.render();
+    },
+  },
+  lab: { opt, changed: () => panel.syncOptions(), reset: () => game.reset() },
   slotOf,
   modeOf: (id: string) => slotMode(slotOf(id)),
   setMode: (id: string, m: ControlMode) => {
@@ -138,7 +201,6 @@ const menuContext = {
     const f = game.fighters.find((p) => p.team === 'party' && p.char.id === id);
     if (f) game.reassign(f);
   },
-  train,
 };
 
 let paused = false;
@@ -150,6 +212,36 @@ const setPaused = (v: boolean) => {
 const panel = new Panel(game, input, {
   togglePause: () => setPaused(!paused),
   reset: () => game.reset(),
+});
+
+/**
+ * The training setup changed (from the Training card or the menu): save it.
+ * Changes to who fights or where rebuild and restart the fight; the rest
+ * apply live.
+ */
+function setupChanged(what: SetupChange): void {
+  saveSetup(t);
+  training.dummyMode = t.dummyMode;
+  if (what === 'enemyMode') {
+    training.enemyMode = t.enemyMode;
+    game.reassignEnemies();
+  } else if (what === 'layout') {
+    training.enemyMode = t.enemyMode;
+    buildSetup();
+    game.reset();
+  }
+}
+
+const setupPanel = new SetupPanel(document.getElementById('setup')!, {
+  t,
+  roster: roster.map((s) => ({ id: s.char, name: s.name })),
+  enemies: menuContext.training.enemies,
+  presets: menuContext.training.presets,
+  saved: savedPresets,
+  changed: (what) => {
+    setupChanged(what);
+    canvas.focus({ preventScroll: true });
+  },
 });
 
 /**

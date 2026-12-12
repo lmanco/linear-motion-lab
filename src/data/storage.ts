@@ -4,6 +4,7 @@ import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/in
 import type { ControlMode } from '../engine/types';
 import type { CharacterDef } from './defs';
 import { mergeLoadout, type Loadout } from './loadout';
+import { mergePresets, mergeSetup, type SavedPreset, type TrainingSetup } from './training';
 
 const KEY = 'lml-moves';
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -138,21 +139,22 @@ export function saveControl(c: (ControlMode | null)[]): void {
   }
 }
 
-const TRAINEE_KEY = 'lml-trainee';
+const SETUP_KEY = 'lml-setup';
 
-/** Which party slot trains in the training room. */
-export function loadTrainee(): number {
+/** The training setup (party, enemies, stage, rules), over the room defaults. */
+export function loadSetup(roster: string[], enemyIds: string[]): TrainingSetup {
+  let saved: unknown = null;
   try {
-    const n = Number(localStorage.getItem(TRAINEE_KEY));
-    return Number.isInteger(n) && n >= 0 ? n : 0;
+    saved = JSON.parse(localStorage.getItem(SETUP_KEY) ?? 'null');
   } catch {
-    return 0;
+    /* storage unavailable or corrupt: defaults */
   }
+  return mergeSetup(saved, roster, enemyIds);
 }
 
-export function saveTrainee(i: number): void {
+export function saveSetup(t: TrainingSetup): void {
   try {
-    localStorage.setItem(TRAINEE_KEY, String(i));
+    localStorage.setItem(SETUP_KEY, JSON.stringify(t));
   } catch {
     /* ignore */
   }
@@ -182,6 +184,25 @@ export function saveLoadout(l: Loadout): void {
 export function clearLoadout(): void {
   try {
     localStorage.removeItem(LOADOUT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+const PRESETS_KEY = 'lml-presets';
+
+/** Training setups saved as presets. */
+export function loadPresets(roster: string[], enemyIds: string[]): SavedPreset[] {
+  try {
+    return mergePresets(JSON.parse(localStorage.getItem(PRESETS_KEY) ?? '[]'), roster, enemyIds);
+  } catch {
+    return [];
+  }
+}
+
+export function savePresets(p: SavedPreset[]): void {
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(p));
   } catch {
     /* ignore */
   }

@@ -4,7 +4,7 @@ import { partyConfig } from '../data/party.config';
 import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
-import type { DummyMode, LabOptions } from '../engine/types';
+import type { LabOptions } from '../engine/types';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -54,13 +54,6 @@ export class Panel {
       this.refocus();
     });
     this.setMute(opt.mute);
-    const mode = $<HTMLSelectElement>('oMode');
-    // The dummy only exists in the training room.
-    mode.disabled = !g.isTraining;
-    mode.addEventListener('change', () => {
-      g.training.dummyMode = mode.value as DummyMode;
-      this.refocus();
-    });
     $('bPause').addEventListener('click', () => {
       hooks.togglePause();
       this.refocus();
@@ -168,6 +161,14 @@ export class Panel {
     btn.setAttribute('aria-pressed', String(m));
     btn.textContent = m ? 'Sound off' : 'Sound on';
     saveMute(m);
+  }
+
+  /** Brings the Lab settings checkboxes up to date after the menu changed them. */
+  syncOptions(): void {
+    const o = this.g.opt;
+    for (const [id, k] of [['oBox', 'box'], ['oSlow', 'slow'], ['oEnemyHp', 'enemyHp'], ['oWhiff', 'whiff'], ['oChain', 'freeChain']] as const)
+      $<HTMLInputElement>(id).checked = o[k];
+    this.setMute(o.mute);
   }
 
   syncHitboxToggle(): void {

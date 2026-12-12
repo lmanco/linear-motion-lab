@@ -859,6 +859,32 @@ arte has no button of its own, and △ opens the menu (there's no switch button)
 - Thornback's Root Heave is an arte: from neutral, or cancelled into after a
   Thorn Smash connects (enemy `arteChance`, 35 % when it doesn't chain).
 
+### Done early: one configurable training mode
+
+Asked for before M6. Replaces the Training / Battle modes (3.10's two links):
+there's one training mode, and its setup can be tuned all the way to a battle.
+
+- The Training card (saved as `lml-setup`): party members in formation order,
+  how many of each enemy, stage (room: one screen; wide: the encounter's
+  scrolling stage), enemy behaviour (their own AI, stand still, always guard,
+  attack only), the dummy's mode, and rules: party HP and TP regen, party KO,
+  enemies take damage, KO'd enemies come back, and win or lose (walk-in,
+  victory or defeat, results).
+- Presets: Training room (the first party member against the dummy, relaxed
+  rules) and Battle (the whole party against Mossy Glade's enemies, every rule
+  real). Old `#battle` links load the Battle preset.
+- Who's in the party moves from the menu's Switch page to the card; a menu
+  switch saves the new formation. The target arrow now shows in every setup.
+- TP from hits and kills now always applies (the room had it off; regen
+  covers it there).
+- The battle menu has Training and Lab settings pages with everything from
+  the two cards, so a controller is enough to set up and test: left / right
+  change a setting (shown as ‹ value ›), attack steps it too. The cards and
+  the menu share the same settings and stay in step.
+- Saved presets (`lml-presets`): the current setup plus the party slots'
+  control modes, under a name. The card saves (named), loads, saves over and
+  deletes; the menu lists them to load and saves new ones as "Preset n".
+
 ### M6. Archer and control modes
 
 - The archer's file, with the extended projectiles (angle, pierce, volleys).

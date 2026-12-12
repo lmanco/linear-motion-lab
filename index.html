@@ -12,7 +12,7 @@
 
 <div class="band">
 <div class="top"><h1>Linear Motion Lab</h1><p>A greybox Tales-style battle engine. Base attacks into base artes into an arcane arte, with every number editable below. Click the arena, then play.</p>
-<nav class="modes" aria-label="Mode"><a href="#training" data-mode="training">Training</a><a href="#battle" data-mode="battle">Battle</a><button id="bMute" class="mute" aria-pressed="false" title="Mute (M)">Sound on</button></nav></div>
+<div class="modes"><button id="bMute" class="mute" aria-pressed="false" title="Mute (M)">Sound on</button></div></div>
 
 <div class="arena" id="arena"><canvas id="cv" tabindex="0" aria-label="Battle arena"></canvas><div class="pz">Paused. <kbd>P</kbd> resumes, <kbd>O</kbd> steps one frame</div></div>
 <div class="touch" id="touch"><div class="pad"><button data-b="up" aria-label="Up">↑</button><button data-b="left" aria-label="Left">←</button><button data-b="down" aria-label="Down">↓</button><button data-b="right" aria-label="Right">→</button></div><div class="btns"><button data-b="guard">Guard</button><button data-b="atk">Attack</button><button data-b="arte">Arte</button><button data-b="menu">Menu</button><button data-b="target">Target</button><button data-b="pause">Pause</button></div></div>
@@ -24,7 +24,7 @@
 </section>
 <section class="card"><h2>Controls</h2>
 <table class="binds"><thead><tr><th>Action</th><th colspan="2">Keyboard</th><th>Gamepad</th></tr></thead><tbody id="binds"></tbody></table>
-<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes are artes too: put them on an arte direction or a shortcut from the menu (each character's shortcut ↑ starts as their arcane). In a battle, tap target for the next enemy, or hold it to pause and pick one with left and right. Semi-auto control (the default) turns your attacks toward the target and runs you to it. The menu (U) switches who you control in a battle, or who you train with here; each character's Artes page sets the control mode of the formation slot they're in (Manual, Semi-auto or Auto); on Manual or Semi-auto it sets their arte directions and shortcuts, and on Auto which artes the AI uses. Someone on Manual or Semi-auto that you aren't controlling stands idle.</p>
+<p class="note">Up, down or a side changes attacks and artes, at every press of a chain: try attack, attack, up + attack. Guard + up jumps, with a side for a forward or back jump. You keep facing the way you last moved. Guard, then tap backward to backstep. Click a binding, then press a key or pad button: <kbd>Esc</kbd> cancels, <kbd>Delete</kbd> clears a key. Arcane artes are artes too: put them on an arte direction or a shortcut from the menu (each character's shortcut ↑ starts as their arcane). With several enemies, tap target for the next one, or hold it to pause and pick one with left and right. Semi-auto control (the default) turns your attacks toward the target and runs you to it. The menu (U) switches who you control (who's in the party is set in Training); each character's Artes page sets the control mode of the formation slot they're in (Manual, Semi-auto or Auto); on Manual or Semi-auto it sets their arte directions and shortcuts, and on Auto which artes the AI uses. Someone on Manual or Semi-auto that you aren't controlling stands idle.</p>
 <div class="row"><button id="bBinds">Reset controls</button></div>
 </section>
 <section class="card"><h2>Lab settings</h2>
@@ -36,7 +36,11 @@
 <label><input type="checkbox" id="oChain">Free arte chaining (any arte into a different arte)</label>
 <label><input type="checkbox" id="oMute">Mute <kbd>M</kbd></label>
 </div>
-<div class="row"><label for="oMode">Dummy</label><select id="oMode"><option value="stand">Stands</option><option value="guard">Guards</option><option value="swing">Swings back</option></select><button id="bPause">Pause</button><button id="bReset">Reset</button></div>
+<div class="row"><button id="bPause">Pause</button><button id="bReset">Reset</button></div>
+</section>
+<section class="card"><h2>Training</h2>
+<div class="setup" id="setup"></div>
+<p class="note">The training room and a battle are two presets of these settings; mix them freely. Changing who fights or the stage restarts the fight. The in-game menu (U / △) has these and the lab settings too: left / right change a setting.</p>
 </section>
 <section class="card"><h2>Gamepad</h2>
 <p class="padst" id="padSt">No gamepad yet. Connect one and press any button.</p>

@@ -1,6 +1,6 @@
 # Linear Motion Lab
 
-A greybox action battle engine inspired by the Tales series' Linear Motion Battle System. It has two modes: a training room, where you fight a dummy on one line with a frame meter, hitbox overlay and editable frame data, and a battle against a group of enemies on a wider, scrolling stage.
+A greybox action battle engine inspired by the Tales series' Linear Motion Battle System. It's one training mode with a frame meter, hitbox overlay and editable frame data, whose setup runs from the classic training room (you against a dummy) to a full battle against a group of enemies on a wider, scrolling stage.
 
 **Play it:** https://lmanco.github.io/linear-motion-lab/
 
@@ -14,7 +14,8 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - An eight-frame input buffer, hitstop scaled to damage, screen shake, launchers and juggles with gravity that grows with combo length, knockdowns
 - Guard, and a backstep with invulnerable frames
 - A dummy that can stand still, guard (the arcane arte crushes guard) or swing back (hit its wind-up for a counter hit)
-- Battle mode: a brute (Thornback) and two quick strikers (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker and the target's HP, that moves on when its enemy falls; party KO, and a small end-of-battle panel (won or lost, time, max combo) with retry
+- Training setup (saved): which party members fight, how many of each enemy (dummy, Thornback, Skitter), room or wide stage, what enemies do (their own AI, stand still, always guard, attack only), and the rules: party regen, party KO, enemies take damage, KO'd enemies come back, and win or lose (walk-in, victory or defeat, results with retry). Two presets, Training room and Battle, and your own: save the current setup (with the party slots' control modes) as a named preset to load later. All of it, and the lab toggles, can be changed from the in-game menu too, so a controller is enough to set up and test
+- Enemies: a brute (Thornback) and a quick striker (Skitter) with HP and their own AI (approach, attack, guard what they see coming, keep their distance, chase whoever hurts them most); a target you cycle, with a marker, that moves on when its enemy falls
 - Enemies can fight back: hitstun shrinks over a long combo (from the 5th hit), opening gaps they guard or hit back through, and heavy enemy moves have ironstance (they absorb hits until the damage breaks the stance; a steel outline shows it)
 - A party of two: Aldren (sword) and Pell (brawler, fast fists, more TP per hit). The one you don't control fights on its own (chains, cancels into artes and arcanes, follows your target); switch any time, even mid-combo
 - A battle menu (pauses the fight): switch who you control (they trade places in the formation), and per character: the artes on each direction, four shortcuts to any party member's artes (using an ally's tells them to do it), and which artes party AI may use (it can use all of them otherwise)

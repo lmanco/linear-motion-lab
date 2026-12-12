@@ -8,7 +8,7 @@ import {
 import { hurtbox, overlaps, projectileBox } from '../engine/geometry';
 import { Rng } from '../engine/rng';
 import type {
-  ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, TrainingSettings,
+  ActionKind, Aim, Combo, DamageNumber, LabOptions, MeterCode, Particle, Projectile, Rules, TrainingSettings,
 } from '../engine/types';
 import { idleIntent, type Controller } from '../control/intent';
 import { stepHop, tryAct } from './actions';
@@ -23,8 +23,8 @@ const METER_LENGTH = 120;
 export interface BattleSetup {
   party: { char: CharacterDef; name: string; x: number }[];
   enemies: { char: EnemyDef; x: number }[];
-  /** Training room rules: TP and HP regen for the party. */
-  training: boolean;
+  /** Regen, KO, damage, respawn and win/lose (shared with main, which edits it live). */
+  rules: Rules;
   /** Stage edges in arena pixels. */
   stage: { l: number; r: number };
   /** The player's arte slots and shortcuts (shared with main, which edits and saves it). */
@@ -34,7 +34,7 @@ export interface BattleSetup {
 /**
  * intro: everyone walks in, no input. fight: play. victory / defeat: a
  * slow-motion beat with no new actions. results: the fight is over.
- * Training is always 'fight'.
+ * Without the win / lose rule it's always 'fight'.
  */
 export type Phase = 'intro' | 'fight' | 'victory' | 'defeat' | 'results';
 
@@ -90,11 +90,21 @@ export class Battle {
     this.reset();
   }
 
+  /** Next fighter uid (respawned enemies get new ones). */
+  private nextUid = 1;
+  /** Where each enemy started, by uid: respawns come back there. */
+  private spawns = new Map<number, { char: EnemyDef; x: number }>();
+
   reset(): void {
-    let uid = 1;
+    this.nextUid = 1;
+    this.spawns.clear();
     this.fighters = [
-      ...this.setup.party.map((p) => createFighter(uid++, p.char, 'party', p.name, p.x)),
-      ...this.setup.enemies.map((e) => createFighter(uid++, e.char, 'enemy', e.char.name, e.x)),
+      ...this.setup.party.map((p) => createFighter(this.nextUid++, p.char, 'party', p.name, p.x)),
+      ...this.setup.enemies.map((e) => {
+        const f = createFighter(this.nextUid++, e.char, 'enemy', e.char.name, e.x);
+        this.spawns.set(f.uid, e);
+        return f;
+      }),
     ];
     this.controlled = this.fighters[0];
     this.applyLoadout();
@@ -115,7 +125,7 @@ export class Battle {
     this.stats = emptyStats();
     this.home.clear();
     this.slowTick = 0;
-    if (this.isTraining) {
+    if (!this.rules.outcome) {
       this.phase = 'fight';
       this.phaseT = 0;
     } else {
@@ -129,7 +139,7 @@ export class Battle {
     }
   }
 
-  /** Who won, once the fight is decided (null while it's on, and in training). */
+  /** Who won, once the fight is decided (null while it's on, and without win / lose). */
   won: boolean | null = null;
 
   /** The fight is on: controllers think and buffered presses act. */
@@ -151,7 +161,7 @@ export class Battle {
 
   /** Ends the fight once a side has nobody left standing. */
   private checkOutcome(): void {
-    if (this.isTraining || this.phase !== 'fight') return;
+    if (!this.rules.outcome || this.phase !== 'fight') return;
     if (!this.fighters.some((f) => f.team === 'enemy' && alive(f))) {
       this.won = true;
       this.setPhase('victory', OUTCOME_BEAT);
@@ -201,8 +211,8 @@ export class Battle {
     return this.setup.stage;
   }
 
-  get isTraining(): boolean {
-    return this.setup.training;
+  get rules(): Rules {
+    return this.setup.rules;
   }
 
   byUid(uid: number | null): Fighter | undefined {
@@ -229,6 +239,25 @@ export class Battle {
   /** Everyone aiming at a defeated fighter picks the nearest opponent instead. */
   retarget(gone: Fighter): void {
     for (const f of this.fighters) if (f.target === gone.uid) f.target = this.nearestOpponent(f)?.uid ?? null;
+  }
+
+  /** A KO'd enemy back at its starting spot, fresh, with a new uid. */
+  private respawn(old: Fighter): void {
+    const s = this.spawns.get(old.uid);
+    this.spawns.delete(old.uid);
+    if (!s) return;
+    const f = createFighter(this.nextUid++, s.char, 'enemy', s.char.name, s.x);
+    this.spawns.set(f.uid, s);
+    f.target = this.nearestOpponent(f)?.uid ?? null;
+    this.fighters.push(f);
+    this.assign(f);
+    // Whoever had nothing to aim at picks it up.
+    for (const p of this.fighters) if (p.team === 'party' && !this.byUid(p.target)) p.target = f.uid;
+  }
+
+  /** Every enemy gets a fresh controller (after their behaviour setting changed). */
+  reassignEnemies(): void {
+    for (const f of this.fighters) if (f.team === 'enemy') this.reassign(f);
   }
 
   /** Gives f a fresh controller from the factory (after its control mode changed), dropping held input. */
@@ -364,7 +393,7 @@ export class Battle {
     }
     // The victory / defeat beat runs at half speed.
     if ((this.phase === 'victory' || this.phase === 'defeat') && ++this.slowTick % 2) return;
-    if (this.phase === 'fight' && !this.isTraining) this.stats.frames++;
+    if (this.phase === 'fight' && this.rules.outcome) this.stats.frames++;
     if (this.stop > 0) {
       this.stop--;
       this.shake *= 0.9;
@@ -402,11 +431,15 @@ export class Battle {
     this.updateEffects();
     if (this.controlled.stop === 0) this.pushMeter();
 
-    if (this.isTraining)
+    if (this.rules.regen)
       for (const f of active)
         if (f.team === 'party' && f.st !== 'move') f.tp = Math.min(f.char.stats.tp, f.tp + TRAINING_TP_REGEN);
-    // Defeated enemies fade out, then leave.
-    this.fighters = this.fighters.filter((f) => !(f.team === 'enemy' && f.st === 'ko' && f.t <= 0));
+    // Defeated enemies fade out, then leave (or, with respawn, come back where they started).
+    const gone = this.fighters.filter((f) => f.team === 'enemy' && f.st === 'ko' && f.t <= 0);
+    if (gone.length) {
+      this.fighters = this.fighters.filter((f) => !gone.includes(f));
+      if (this.rules.respawn && !this.rules.outcome) for (const f of gone) this.respawn(f);
+    }
     this.checkOutcome();
     this.tickPhase();
     if (this.zoom > 0) this.zoom--;

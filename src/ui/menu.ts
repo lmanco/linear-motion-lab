@@ -13,6 +13,8 @@ export interface MenuItem {
   section?: string;
   /** Laid out in a two-column grid with the cells next to it. */
   cell?: boolean;
+  /** A setting: left / right change it (the detail shows ‹ value ›). Attack still runs \`run\`. */
+  adjust?(d: -1 | 1): void;
   run(): void;
 }
 
@@ -33,6 +35,7 @@ export class BattleMenu {
   /** Per page below the top: which item had focus, to return to it. */
   private focusAt: number[] = [];
   private buttons: HTMLButtonElement[] = [];
+  private items: MenuItem[] = [];
   onClose: () => void = () => {};
 
   constructor(arena: HTMLElement) {
@@ -145,8 +148,15 @@ export class BattleMenu {
     switch (b) {
       case 'up': go(0, -1); break;
       case 'down': go(0, 1); break;
-      case 'left': go(-1, 0); break;
-      case 'right': go(1, 0); break;
+      case 'left':
+      case 'right': {
+        const it = this.items[i];
+        if (it?.adjust) {
+          it.adjust(b === 'left' ? -1 : 1);
+          this.refresh();
+        } else go(b === 'left' ? -1 : 1, 0);
+        break;
+      }
       case 'atk': (this.buttons[i] ?? this.buttons.find((x) => !x.disabled))?.click(); break;
       case 'arte': this.back(); break;
       case 'menu': this.close(); break;
@@ -165,6 +175,7 @@ export class BattleMenu {
     const list = document.createElement('div');
     list.className = 'blist';
     const items = page.items();
+    this.items = items;
     this.buttons = items.map((it) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -177,7 +188,7 @@ export class BattleMenu {
       if (it.detail) {
         const d = document.createElement('span');
         d.className = 'bd';
-        d.textContent = it.detail;
+        d.textContent = it.adjust ? `‹ ${it.detail} ›` : it.detail;
         btn.append(d);
       }
       btn.addEventListener('click', () => it.run());
@@ -205,7 +216,9 @@ export class BattleMenu {
     });
     const hint = document.createElement('p');
     hint.className = 'bhint';
-    hint.textContent = this.stack.length > 1 ? 'Attack picks, arte goes back' : 'Attack picks, menu or arte closes';
+    hint.textContent =
+      (this.stack.length > 1 ? 'Attack picks, arte goes back' : 'Attack picks, menu or arte closes') +
+      (items.some((it) => it.adjust) ? ', left / right change a setting' : '');
     box.append(h, list, hint);
     this.root.replaceChildren(box);
     const first = this.buttons.slice(focus).find((x) => !x.disabled) ?? this.buttons.find((x) => !x.disabled);
