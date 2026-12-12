@@ -1,6 +1,5 @@
 import type { Battle } from '../battle/battle';
 import { alive, type Fighter } from '../battle/fighter';
-import type { EnemyDef } from '../data/defs';
 import { castOf, leadOf, phaseOf, projOf } from '../data/moves';
 import { feel } from '../engine/feel';
 import { CALLOUT_FRAMES, CALLOUT_POP, GROUND_Y, H, KO_FADE, PARTY_KO_ALPHA, W } from '../engine/constants';
@@ -595,7 +594,7 @@ export class Renderer {
     // With enemy HP bars on (lab setting): bars over hurt enemies, and always the target.
     if (g.opt.enemyHp)
       for (const f of g.fighters) {
-        if (f.team !== 'enemy' || !alive(f) || (f.char as EnemyDef).dummy) continue;
+        if (f.team !== 'enemy' || !alive(f)) continue;
         if (f !== t && f.hp >= f.char.stats.hp) continue;
         const w = 56;
         const y = this.overhead(f) - 14;
@@ -611,7 +610,7 @@ export class Renderer {
     }
     const bob = Math.sin(g.frame / 8) * 3;
     // Just over its head, or over its HP bar when those are on.
-    const barred = g.opt.enemyHp && t.team === 'enemy' && !(t.char as EnemyDef).dummy;
+    const barred = g.opt.enemyHp && t.team === 'enemy';
     const y = this.overhead(t) - (barred ? 22 : 14) + bob;
     cx.fillStyle = '#ffcf5a';
     cx.strokeStyle = '#14111b';

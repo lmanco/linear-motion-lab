@@ -103,9 +103,7 @@ export interface Behaviour {
 }
 
 export interface EnemyDef extends CharacterDef {
-  /** Training dummy: takes hits but never loses HP. */
-  dummy?: true;
-  /** AI for real enemies (the dummy has its own modes). */
+  /** Its AI ("their own AI" in training). */
   behaviour?: Behaviour;
   /** Hitstun decay for this enemy, overriding HITSTUN_DECAY. */
   decay?: { from: number; per: number; min: number };

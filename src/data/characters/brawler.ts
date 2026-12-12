@@ -13,7 +13,7 @@ export const BRAWLER: CharacterDef = {
   stats: { hp: 820, tp: 90, atk: 95, def: 85, matk: 50, mdef: 70, agl: 130, luck: 105 },
   motion: { walk: 4.2, jumpVy: -13.5, jumpVx: 3.6, weight: 0.9 },
   tpOnHit: 2,
-  body: { w: 38, h: 86 },
+  body: { w: 38, h: 90 },
   look: { light: '#8ff0d2', dark: '#1d8a70', weapon: 'fist', reach: 30, blade: '#e8fff7', spark: '#8ff0d2' },
   moves: [
     // Base attacks: jab, jab, hook, straight. Up or down on any press after the first branches into the uppercut or low kick.

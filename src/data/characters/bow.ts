@@ -14,7 +14,7 @@ export const BOW: CharacterDef = {
   motion: { walk: 4, jumpVy: -13.5, jumpVx: 3.4, weight: 0.95 },
   tpOnHit: 2,
   keep: 170,
-  body: { w: 36, h: 88 },
+  body: { w: 36, h: 90 },
   look: { light: '#ffe08a', dark: '#b07a1e', weapon: 'bow', reach: 44, blade: '#f7ecd0', spark: '#ffe08a' },
   moves: [
     // Base attacks: two quick shots, then a snap kick. Up or down on a later press branches into the angled or low shot.

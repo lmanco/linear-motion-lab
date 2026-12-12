@@ -1,8 +1,8 @@
 import {
-  DUMMY_MODE_LABEL, DUMMY_MODES, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
+  ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
   type SavedPresets, type TrainingSetup,
 } from '../data/training';
-import type { DummyMode, EnemyMode, Rules } from '../engine/types';
+import type { EnemyMode, Rules } from '../engine/types';
 
 /** What changed: who fights or where (restarts the fight), enemy behaviour, or something that applies live. */
 export type SetupChange = 'layout' | 'enemyMode' | 'live';
@@ -61,8 +61,7 @@ ${this.h.saved
       )
       .join('')}</div></fieldset>
 <div class="row"><label for="sStage">Stage</label>${sel('sStage', Object.entries(STAGE_LABEL), t.stage)}</div>
-<div class="row"><label for="sAi">Enemies</label>${sel('sAi', ENEMY_MODES.map((m) => [m, ENEMY_MODE_LABEL[m]]), t.enemyMode)}</div>
-<div class="row"><label for="sDummy">Dummy</label>${sel('sDummy', DUMMY_MODES.map((m) => [m, DUMMY_MODE_LABEL[m]]), t.dummyMode)}</div>
+<div class="row"><label for="sAi">Enemy behaviour</label>${sel('sAi', ENEMY_MODES.map((m) => [m, ENEMY_MODE_LABEL[m]]), t.enemyMode)}</div>
 <fieldset><legend>Rules</legend><div class="opts">${RULES.map(
       ([k, l]) =>
         `<label><input type="checkbox" data-rule="${k}"${t.rules[k] ? ' checked' : ''}${k === 'respawn' && t.rules.outcome ? ' disabled' : ''}>${esc(l)}</label>`,
@@ -126,10 +125,6 @@ ${this.h.saved
     $<HTMLSelectElement>('sAi').addEventListener('change', (ev) => {
       t.enemyMode = (ev.target as HTMLSelectElement).value as EnemyMode;
       done('enemyMode');
-    });
-    $<HTMLSelectElement>('sDummy').addEventListener('change', (ev) => {
-      t.dummyMode = (ev.target as HTMLSelectElement).value as DummyMode;
-      done('live');
     });
     for (const el of this.root.querySelectorAll<HTMLInputElement>('[data-rule]'))
       el.addEventListener('change', () => {

@@ -1,4 +1,4 @@
-import type { ControlMode, DummyMode, EnemyMode, Rules } from '../engine/types';
+import type { ControlMode, EnemyMode, Rules } from '../engine/types';
 import type { EncounterDef } from './encounters';
 
 /**
@@ -15,15 +15,14 @@ export interface TrainingSetup {
   stage: 'room' | 'wide';
   rules: Rules;
   enemyMode: EnemyMode;
-  dummyMode: DummyMode;
 }
 
-export const ROOM_RULES: Rules = { regen: true, partyKo: false, enemyDamage: true, respawn: true, outcome: false };
+export const ROOM_RULES: Rules = { regen: true, partyKo: false, enemyDamage: false, respawn: true, outcome: false };
 export const BATTLE_RULES: Rules = { regen: false, partyKo: true, enemyDamage: true, respawn: false, outcome: true };
 
-/** The training room: you alone against the dummy, nobody gets KO'd for good. */
+/** The training room: you alone against the dummy, nobody loses for good (enemies don't lose HP). */
 export function roomPreset(lead: string): TrainingSetup {
-  return { party: [lead], enemies: ['dummy'], stage: 'room', rules: { ...ROOM_RULES }, enemyMode: 'ai', dummyMode: 'stand' };
+  return { party: [lead], enemies: ['dummy'], stage: 'room', rules: { ...ROOM_RULES }, enemyMode: 'stand' };
 }
 
 /** A battle: the whole party against an encounter's enemies, every rule real. */
@@ -34,7 +33,6 @@ export function battlePreset(party: string[], e: EncounterDef): TrainingSetup {
     stage: 'wide',
     rules: { ...BATTLE_RULES },
     enemyMode: 'ai',
-    dummyMode: 'stand',
   };
 }
 
@@ -55,7 +53,6 @@ export function layout(t: TrainingSetup, partySpacing: number): { party: number[
 export const ENEMY_SPACING = 140;
 
 const ENEMY_MODES: EnemyMode[] = ['ai', 'stand', 'guard', 'attack'];
-const DUMMY_MODES: DummyMode[] = ['stand', 'guard', 'swing'];
 
 /** A saved setup over the room defaults, keeping only characters and enemies that exist. */
 export function mergeSetup(saved: unknown, roster: string[], enemyIds: string[]): TrainingSetup {
@@ -72,7 +69,6 @@ export function mergeSetup(saved: unknown, roster: string[], enemyIds: string[])
     for (const k of Object.keys(out.rules) as (keyof Rules)[])
       if (typeof s.rules[k] === 'boolean') out.rules[k] = s.rules[k];
   if (ENEMY_MODES.includes(s.enemyMode as EnemyMode)) out.enemyMode = s.enemyMode!;
-  if (DUMMY_MODES.includes(s.dummyMode as DummyMode)) out.dummyMode = s.dummyMode!;
   return out;
 }
 
@@ -100,7 +96,6 @@ export function setEnemyCount(t: TrainingSetup, id: string, n: number): void {
 }
 
 export const ENEMY_MODE_LABEL: Record<EnemyMode, string> = { ai: 'Their own AI', stand: 'Stand still', guard: 'Always guard', attack: 'Attack only' };
-export const DUMMY_MODE_LABEL: Record<DummyMode, string> = { stand: 'Stands', guard: 'Guards', swing: 'Swings back' };
 export const STAGE_LABEL: Record<TrainingSetup['stage'], string> = { room: 'Room (one screen)', wide: 'Wide (scrolls)' };
 export const RULE_LABEL: Record<keyof Rules, string> = {
   regen: 'Party HP and TP regen',
@@ -109,7 +104,7 @@ export const RULE_LABEL: Record<keyof Rules, string> = {
   respawn: "KO'd enemies come back",
   outcome: 'Win or lose (walk-in, victory or defeat, results)',
 };
-export { ENEMY_MODES, DUMMY_MODES };
+export { ENEMY_MODES };
 
 /** A setup you saved under a name, with the party slots' control modes (they decide who stands idle). */
 export interface SavedPreset {

@@ -15,7 +15,7 @@ export const CASTER: CharacterDef = {
   motion: { walk: 3.6, jumpVy: -12.5, jumpVx: 3.2, weight: 1 },
   tpOnHit: 3,
   keep: 200,
-  body: { w: 36, h: 86 },
+  body: { w: 36, h: 90 },
   look: { light: '#e6b8ff', dark: '#7a3fb0', weapon: 'staff', reach: 62, blade: '#f3e6ff', spark: '#e6b8ff' },
   moves: [
     // Base attacks: two staff strikes; up is an overhead swing, down a low poke, side a push-away strike.

@@ -48,10 +48,6 @@ export const TRAINING_STAGE = { l: STAGE_L, r: STAGE_R };
 export const TRAINING_TP_REGEN = 0.12;
 export const TRAINING_HP_REGEN = 1;
 
-/** Training dummy in "swings back" mode: range and frames in range before it swings. */
-export const DUMMY_SWING_RANGE = 170;
-export const DUMMY_SWING_DELAY = 80;
-
 /** Guard: blockstun is this share of the move's hitstun unless the move sets `bs`; pushback is kx × this unless it sets `bpush`. */
 export const BLOCKSTUN_FRACTION = 0.6;
 export const BLOCK_PUSH = 1.3;
@@ -60,7 +56,7 @@ export const COUNTER_STUN = 1.3;
 /**
  * Hitstun decay: from hit `from` of a combo on one fighter, each hit's stun
  * shrinks by `per`, down to `min` of its value, so long strings open gaps the
- * defender can guard or hit back through. The training dummy is exempt.
+ * defender can guard or hit back through. An enemy's own `decay` overrides it.
  */
 export const HITSTUN_DECAY = { from: 5, per: 0.08, min: 0.35 };
 

@@ -883,7 +883,8 @@ there's one training mode, and its setup can be tuned all the way to a battle.
   the menu share the same settings and stay in step.
 - Saved presets (`lml-presets`): the current setup plus the party slots'
   control modes, under a name. The card saves (named), loads, saves over and
-  deletes; the menu lists them to load and saves new ones as "Preset n".
+  deletes; the menu lists them (picking one opens Load, Save over and
+  Delete, which asks first) and saves new ones as "Preset n".
 
 ### M6. Archer and control modes
 
@@ -962,6 +963,16 @@ take a lot of back and forth:
 Once a mix feels right, its values go into the data files and the
 multipliers go back to 1. Then a balance pass: damage per second, damage per
 TP and range compared across the characters, as a lab readout.
+
+### Done early: the dummy is an enemy; one party height
+
+- No more dummy special cases: it's an enemy type like the others, set
+  apart only by its data (heavy, can't walk, one slow swing, its own AI
+  swings back when you're close, `decay` that never kicks in). It loses HP
+  under the same "enemies take damage" rule; the separate Dummy setting is
+  gone, and "Enemy behaviour" applies to every enemy. The Training room
+  preset has enemies standing still and not losing HP.
+- Party members are all 90 px tall (widths still differ).
 
 ### M8. Party AI strategies
 

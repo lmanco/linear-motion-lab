@@ -4,7 +4,7 @@ import type { CharacterDef, Dir } from '../data/defs';
 import { artesOf, DIRS, SHORTCUT_DIRS, type Loadout } from '../data/loadout';
 import type { Move } from '../data/moves';
 import {
-  DUMMY_MODE_LABEL, DUMMY_MODES, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
+  ENEMY_MODE_LABEL, ENEMY_MODES, MAX_EACH, RULE_LABEL, setEnemyCount, setInParty, STAGE_LABEL,
   type SavedPresets, type TrainingSetup,
 } from '../data/training';
 import { clampFeel, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
@@ -232,7 +232,7 @@ function trainingPage(c: MenuContext): MenuPage {
       const presets: MenuItem[] = [
         { section: 'Presets', label: 'Training room', detail: 'You and the dummy', run: () => (tr.presets.room(), apply('layout')) },
         { label: 'Battle', detail: 'Whole party, real rules', run: () => (tr.presets.battle(), apply('layout')) },
-        ...tr.saved.names().map((n, i): MenuItem => ({ label: n, detail: 'Saved', run: () => (tr.saved.load(i), apply('layout')) })),
+        ...tr.saved.names().map((n, i): MenuItem => ({ label: n, detail: 'Saved', run: () => c.menu.push(presetPage(c, i)) })),
         {
           label: 'Save current setup as preset',
           detail: `Preset ${tr.saved.names().length + 1}`,
@@ -276,8 +276,7 @@ function trainingPage(c: MenuContext): MenuPage {
       });
       const where: MenuItem[] = [
         choice('Stage and behaviour', 'Stage', ['room', 'wide'] as const, t.stage, STAGE_LABEL, (v) => (t.stage = v), 'layout'),
-        choice(undefined, 'Enemies', ENEMY_MODES, t.enemyMode, ENEMY_MODE_LABEL, (v) => (t.enemyMode = v), 'enemyMode'),
-        choice(undefined, 'Dummy', DUMMY_MODES, t.dummyMode, DUMMY_MODE_LABEL, (v) => (t.dummyMode = v), 'live'),
+        choice(undefined, 'Enemy behaviour', ENEMY_MODES, t.enemyMode, ENEMY_MODE_LABEL, (v) => (t.enemyMode = v), 'enemyMode'),
       ];
       const rules = (Object.keys(RULE_LABEL) as (keyof Rules)[]).map((k, i): MenuItem => {
         const toggle = () => {
@@ -297,6 +296,57 @@ function trainingPage(c: MenuContext): MenuPage {
       });
       return [...presets, ...party, ...enemies, ...where, ...rules];
     },
+  };
+}
+
+/** One saved preset: load it, save the current setup over it, or delete it (asks first). */
+function presetPage(c: MenuContext, i: number): MenuPage {
+  const tr = c.training;
+  const name = () => tr.saved.names()[i] ?? '';
+  return {
+    title: name(),
+    items: () => [
+      {
+        label: 'Load',
+        detail: 'Restarts the fight',
+        run: () => {
+          tr.saved.load(i);
+          tr.changed('layout');
+          c.menu.pop();
+        },
+      },
+      {
+        label: 'Save over',
+        detail: 'With the current setup',
+        run: () => {
+          tr.saved.overwrite(i);
+          // The card lists presets too.
+          tr.changed('live');
+          c.menu.pop();
+        },
+      },
+      {
+        label: 'Delete',
+        run: () =>
+          c.menu.push({
+            title: `Delete “${name()}”?`,
+            items: () => [
+              { label: 'Keep it', run: () => c.menu.pop() },
+              {
+                label: 'Delete',
+                detail: "Can't be undone",
+                run: () => {
+                  tr.saved.remove(i);
+                  tr.changed('live');
+                  // Back past this preset's page to the Training page.
+                  c.menu.pop();
+                  c.menu.pop();
+                },
+              },
+            ],
+          }),
+      },
+    ],
   };
 }
 

@@ -100,10 +100,8 @@ export function strike(
   if (def.st !== 'hit') def.juggle = 0;
   def.juggle++;
   const ed = def.char as EnemyDef;
-  if (!ed.dummy) {
-    const d = ed.decay ?? HITSTUN_DECAY;
-    stun = Math.max(1, Math.round(stun * Math.max(d.min, 1 - Math.max(0, def.juggle - d.from) * d.per)));
-  }
+  const d = ed.decay ?? HITSTUN_DECAY;
+  stun = Math.max(1, Math.round(stun * Math.max(d.min, 1 - Math.max(0, def.juggle - d.from) * d.per)));
   hurt(b, att, def, m, dmg);
 
   def.st = 'hit';
@@ -160,9 +158,9 @@ function defeat(b: Battle, def: Fighter): void {
 
 /** HP loss, the aggro log and TP gain for a hit that landed (staggering or not). */
 function hurt(b: Battle, att: Fighter, def: Fighter, m: Move, dmg: number): void {
-  // The dummy never loses HP; enemies only with that rule on; party HP stops at 1 unless they can be KO'd.
+  // Enemies lose HP only with that rule on; party HP stops at 1 unless they can be KO'd.
   const party = def.team === 'party';
-  if (!(def.char as EnemyDef).dummy && (party || b.rules.enemyDamage))
+  if (party || b.rules.enemyDamage)
     def.hp = Math.max(party && !b.rules.partyKo ? 1 : 0, def.hp - dmg);
   def.hurtBy.push({ uid: att.uid, dmg, f: b.frame });
   while (def.hurtBy.length && b.frame - def.hurtBy[0].f > AGGRO_WINDOW) def.hurtBy.shift();

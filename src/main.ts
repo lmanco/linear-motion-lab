@@ -1,7 +1,7 @@
 import './style.css';
 import { Battle, type BattleSetup } from './battle/battle';
 import type { Fighter } from './battle/fighter';
-import { DummyController, HoldController } from './control/ai/dummy';
+import { HoldController } from './control/ai/hold';
 import { EnemyAI } from './control/ai/enemy';
 import { PartyAI } from './control/ai/party';
 import { idleController, type Controller } from './control/intent';
@@ -52,7 +52,7 @@ if (location.hash === '#battle') {
   usePreset(battlePreset(rosterIds, encounter));
   history.replaceState(null, '', location.pathname + location.search);
 }
-const training: TrainingSettings = { dummyMode: t.dummyMode, enemyMode: t.enemyMode };
+const training: TrainingSettings = { enemyMode: t.enemyMode };
 const setup: BattleSetup = { party: [], enemies: [], rules: t.rules, stage: TRAINING_STAGE, loadout };
 buildSetup();
 
@@ -71,7 +71,6 @@ function usePreset(p: TrainingSetup): void {
   t.enemies = p.enemies;
   t.stage = p.stage;
   t.enemyMode = p.enemyMode;
-  t.dummyMode = p.dummyMode;
   saveSetup(t);
 }
 
@@ -111,7 +110,6 @@ const relentless = (be: Behaviour): Behaviour => ({
   weights: { approach: Math.max(1, be.weights.approach), attack: be.weights.attack, keepAway: 0, wait: 0 },
 });
 
-const dummyAi = new DummyController(training);
 const controllerFor = (f: Fighter, b: Battle): Controller => {
   // On Auto, party AI plays the one you control too.
   if (f.team === 'party') {
@@ -122,7 +120,7 @@ const controllerFor = (f: Fighter, b: Battle): Controller => {
     return f === b.controlled ? human : idleController;
   }
   const be = (f.char as EnemyDef).behaviour;
-  if (!be) return dummyAi;
+  if (!be) return new HoldController(false);
   switch (training.enemyMode) {
     case 'stand': return new HoldController(false);
     case 'guard': return new HoldController(true);
@@ -230,7 +228,6 @@ const panel = new Panel(game, input, {
  */
 function setupChanged(what: SetupChange): void {
   saveSetup(t);
-  training.dummyMode = t.dummyMode;
   if (what === 'enemyMode') {
     training.enemyMode = t.enemyMode;
     game.reassignEnemies();

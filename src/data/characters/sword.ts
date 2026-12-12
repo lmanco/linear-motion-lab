@@ -9,7 +9,7 @@ export const SWORD: CharacterDef = {
   stats: { hp: 1000, tp: 100, atk: 100, def: 100, matk: 60, mdef: 80, agl: 100, luck: 100 },
   motion: { walk: 3.4, jumpVy: -13, jumpVx: 3, weight: 1 },
   tpOnHit: 1,
-  body: { w: 42, h: 94 },
+  body: { w: 42, h: 90 },
   look: { light: '#8fcaff', dark: '#2f6fc0', weapon: 'sword', reach: 54, blade: '#e6ecff' },
   moves: [
     // Base attacks. Up or down on the 2nd or 3rd press branches the chain into the rising or low slash.
