@@ -1013,6 +1013,16 @@ TP and range compared across the characters, as a lab readout.
   behaviour). They stay in step with the Training card and the menu.
 - With no saved setup, the lab starts on the Battle preset.
 
+### Done early: Wren toned down; projectile range in the move table
+
+- Wren was too strong when played: Skyfall spam, shot rate and range.
+  Skyfall TP 20 → 30, recovery 26 → 36; TP per hit 2 → 1; Quick Shot I / II
+  startup 5 → 7, recovery 12 / 13 → 17 / 18, hitstun 18 → 15; arrow range
+  (frames) 30-34 → 22 for base shots, 24 for Twin Shot, Leg Shot and
+  Backflip Shot (base shot reach 448 → 308 px). Piercing Arrow keeps its
+  range. Scripted Skyfall spam: 15 → 8 a minute.
+- The move table has a Range column (projectile flight frames).
+
 ### M8. Party AI strategies
 
 - Aggressive / defensive / support from 3.7, set from the lab panel until M9.

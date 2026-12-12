@@ -1,5 +1,5 @@
 import { clampFeel, DEFAULT_FEEL, feel, type Feel } from '../engine/feel';
-import { EDITABLE, minFor, type Move, type MoveTable } from './moves';
+import { EDITABLE, editGet, editSet, minFor, type Move, type MoveTable } from './moves';
 import { ALL_DEFAULT_MOVES } from './roster';
 import { BUTTONS, KEY_SLOTS, defaultBindings, type Bindings } from '../engine/input';
 import type { ControlMode } from '../engine/types';
@@ -27,9 +27,9 @@ export function loadMoves(): MoveTable {
     if (o && typeof o === 'object') {
       for (const k of EDITABLE) {
         // A cast only on moves that have one (it makes a move a spell).
-        if (!(k in o) || (k === 'cast' && d.cast === undefined)) continue;
+        if (!(k in o) || editGet(d, k) === undefined) continue;
         const v = Math.round(Number(o[k]));
-        if (Number.isFinite(v)) m[k] = clamp(v, minFor(k), 999);
+        if (Number.isFinite(v)) editSet(m, k, clamp(v, minFor(k), 999));
       }
     }
     table[d.id] = m;
@@ -43,8 +43,8 @@ export function saveMoves(table: MoveTable): void {
   for (const d of ALL_DEFAULT_MOVES) {
     const diff: Record<string, number> = {};
     for (const k of EDITABLE) {
-      const v = table[d.id][k];
-      if (v !== undefined && v !== d[k]) diff[k] = v;
+      const v = editGet(table[d.id], k);
+      if (v !== undefined && v !== editGet(d, k)) diff[k] = v;
     }
     if (Object.keys(diff).length) out[d.id] = diff;
   }

@@ -156,9 +156,28 @@ export type MoveTable = Record<string, Move>;
 
 /** Fields the move table in the page lets you edit. */
 /** 'cast' only for spells (moves that have one): it's left out of the others. */
-export const EDITABLE = ['s', 'cast', 'a', 'r', 'dmg', 'stun', 'tp'] as const;
+export const EDITABLE = ['s', 'cast', 'a', 'r', 'dmg', 'stun', 'tp', 'range'] as const;
 export type EditableKey = (typeof EDITABLE)[number];
-export const minFor = (k: EditableKey): number => (k === 's' || k === 'a' || k === 'cast' ? 1 : 0);
+export const minFor = (k: EditableKey): number => (k === 's' || k === 'a' || k === 'cast' || k === 'range' ? 1 : 0);
+
+/** Frames a projectile flies when its data gives no range. */
+export const PROJ_RANGE = 70;
+
+/** An editable value of a move: its own field, or for range its projectile's flight frames (undefined: the move doesn't have it). */
+export function editGet(m: Move, k: EditableKey): number | undefined {
+  if (k !== 'range') return m[k];
+  const p = projOf(m);
+  return p ? (p.range ?? PROJ_RANGE) : undefined;
+}
+
+/** Sets an editable value (range gets a new projectile object, so the defaults stay untouched). */
+export function editSet(m: Move, k: EditableKey, v: number): void {
+  if (k !== 'range') m[k] = v;
+  else {
+    const p = projOf(m);
+    if (p) m.proj = { ...p, range: v };
+  }
+}
 
 export const TIER_NAMES = ['Base attack', 'Base arte', 'Arcane arte'] as const;
 

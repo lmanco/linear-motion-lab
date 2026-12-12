@@ -1,4 +1,4 @@
-import { leadOf, phaseOf, projOf, type Move } from '../data/moves';
+import { leadOf, phaseOf, PROJ_RANGE, projOf, type Move } from '../data/moves';
 import { release } from './effects';
 import { feel } from '../engine/feel';
 import {
@@ -214,8 +214,8 @@ function fireShots(b: Battle, f: Fighter, m: Move): void {
     const t = b.targetOf(f);
     const cx = t ? t.x : f.x + f.face * 260;
     const x = cx - p.rain / 2 + (p.rain * (k / gap + 0.5)) / count + (b.rng.next() - 0.5) * 24;
-    b.projectiles.push({ ...base, x: x - f.face * RAIN_DRIFT * RAIN_HEIGHT / p.speed, y: GROUND_Y - RAIN_HEIGHT, vx: f.face * RAIN_DRIFT, vy: p.speed, life: p.range ?? 70 });
+    b.projectiles.push({ ...base, x: x - f.face * RAIN_DRIFT * RAIN_HEIGHT / p.speed, y: GROUND_Y - RAIN_HEIGHT, vx: f.face * RAIN_DRIFT, vy: p.speed, life: p.range ?? PROJ_RANGE });
     return;
   }
-  b.projectiles.push({ ...base, x: f.x + f.face * 34, y: f.y - (p.h ?? 60), vx: p.speed * f.face, vy: p.vy ?? 0, life: p.range ?? 70 });
+  b.projectiles.push({ ...base, x: f.x + f.face * 34, y: f.y - (p.h ?? 60), vx: p.speed * f.face, vy: p.vy ?? 0, life: p.range ?? PROJ_RANGE });
 }

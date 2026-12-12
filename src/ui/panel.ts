@@ -1,5 +1,5 @@
 import type { Battle } from '../battle/battle';
-import { EDITABLE, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
+import { EDITABLE, editGet, editSet, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
 import { partyConfig } from '../data/party.config';
 import { clampFeel, COMBO_RULES, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
@@ -255,9 +255,10 @@ export class Panel {
     const prefix = `${this.charPick.value}.`;
     $('tb').innerHTML = ALL_DEFAULT_MOVES.filter(({ id }) => id.startsWith(prefix)).map(({ id }) => {
       const m = t[id];
-      const cells = EDITABLE.map((k) =>
-        m[k] === undefined ? '<td class="muted">—</td>' : `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${m[k]}" aria-label="${m.name} ${k}"></td>`,
-      ).join('');
+      const cells = EDITABLE.map((k) => {
+        const v = editGet(m, k);
+        return v === undefined ? '<td class="muted">—</td>' : `<td><input type="number" inputmode="numeric" min="${minFor(k)}" max="999" data-id="${id}" data-k="${k}" value="${v}" aria-label="${m.name} ${k}"></td>`;
+      }).join('');
       return `<tr><td>${m.name}</td><td>${m.inp}</td><td><span class="tier t${m.tier}">${TIER_NAMES[m.tier]}</span></td>${cells}</tr>`;
     }).join('');
   }
@@ -265,10 +266,10 @@ export class Panel {
   private onEdit(el: HTMLInputElement): void {
     const id = el.dataset.id as string | undefined;
     const k = el.dataset.k as EditableKey | undefined;
-    if (!id || !k || !this.g.moves[id] || this.g.moves[id][k] === undefined) return;
+    if (!id || !k || !this.g.moves[id] || editGet(this.g.moves[id], k) === undefined) return;
     const v = Math.round(Number(el.value));
     if (!Number.isFinite(v)) return;
-    this.g.moves[id][k] = Math.max(minFor(k), Math.min(999, v));
+    editSet(this.g.moves[id], k, Math.max(minFor(k), Math.min(999, v)));
     saveMoves(this.g.moves);
   }
 }
