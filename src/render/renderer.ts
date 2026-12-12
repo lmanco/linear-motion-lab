@@ -1,7 +1,7 @@
 import type { Battle } from '../battle/battle';
 import { alive, type Fighter } from '../battle/fighter';
 import type { EnemyDef } from '../data/defs';
-import { phaseOf } from '../data/moves';
+import { phaseOf, projOf } from '../data/moves';
 import { CALLOUT_FRAMES, CALLOUT_POP, GROUND_Y, H, KO_FADE, PARTY_KO_ALPHA, W } from '../engine/constants';
 import { hitbox, hurtbox, projectileBox } from '../engine/geometry';
 import type { Body, MeterCode } from '../engine/types';
@@ -219,6 +219,10 @@ export class Renderer {
   private drawProjectiles(g: Battle): void {
     const cx = this.ctx;
     for (const q of g.projectiles) {
+      if (q.kind === 'arrow') {
+        this.arrow(q.x, q.y, q.vx, q.vy, q.move.tier === 2 ? '#ff4d7e' : q.move.tier ? '#ffcf5a' : '#f7ecd0');
+        continue;
+      }
       const f = Math.sign(q.vx);
       cx.save();
       cx.lineCap = 'round';
@@ -235,6 +239,95 @@ export class Renderer {
       cx.stroke();
       cx.restore();
     }
+  }
+
+  /** An arrow pointing along its flight, with a faint streak behind it. */
+  private arrow(x: number, y: number, vx: number, vy: number, color: string): void {
+    const cx = this.ctx;
+    const a = Math.atan2(vy, vx);
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    cx.save();
+    cx.lineCap = 'round';
+    cx.strokeStyle = color;
+    cx.globalAlpha = 0.25;
+    cx.lineWidth = 6;
+    cx.beginPath();
+    cx.moveTo(x - dx * 18, y - dy * 18);
+    cx.lineTo(x - dx * 48, y - dy * 48);
+    cx.stroke();
+    cx.globalAlpha = 1;
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.moveTo(x + dx * 14, y + dy * 14);
+    cx.lineTo(x - dx * 18, y - dy * 18);
+    cx.stroke();
+    cx.fillStyle = color;
+    cx.beginPath();
+    cx.moveTo(x + dx * 20, y + dy * 20);
+    cx.lineTo(x + dx * 10 - dy * 5, y + dy * 10 + dx * 5);
+    cx.lineTo(x + dx * 10 + dy * 5, y + dy * 10 - dx * 5);
+    cx.closePath();
+    cx.fill();
+    cx.restore();
+  }
+
+  /**
+   * A bow look: held out along the shot's aim (its flight angle; up for rain),
+   * string drawn back during startup. Other moves hold it by the side.
+   */
+  private bow(f: Fighter, kw: number, kh: number): void {
+    const cx = this.ctx;
+    const look = f.char.look;
+    const m = f.st === 'move' ? f.mv : null;
+    const p = m ? projOf(m) : undefined;
+    let a = 0.9;
+    let draw = 0;
+    if (m && p) {
+      a = p.rain ? -1.15 : Math.atan2(p.vy ?? 0, p.speed);
+      draw = f.mf <= m.s ? f.mf / m.s : 0;
+    } else if (m) a = m.sw?.[0] ?? 0.9;
+    else if (f.st === 'guard' || f.st === 'blk') a = -1.2;
+    const hx = f.x + f.face * 18 * kw;
+    const hy = f.y - 54 * kh;
+    // The bow's centre, an arm's length out along the aim (mirrored by facing).
+    const ux = Math.cos(a) * f.face;
+    const uy = Math.sin(a);
+    const bx = hx + ux * 10;
+    const by = hy + uy * 10;
+    const half = look.reach / 2;
+    // Bow limbs run across the aim.
+    const px = -uy;
+    const py = ux;
+    const tipA = [bx + px * half - ux * 6, by + py * half - uy * 6];
+    const tipB = [bx - px * half - ux * 6, by - py * half - uy * 6];
+    cx.save();
+    cx.lineCap = 'round';
+    cx.strokeStyle = look.dark;
+    cx.lineWidth = 5;
+    cx.beginPath();
+    cx.moveTo(tipA[0], tipA[1]);
+    cx.quadraticCurveTo(bx + ux * 14, by + uy * 14, tipB[0], tipB[1]);
+    cx.stroke();
+    // String, pulled back while drawing.
+    const sx = bx - ux * (6 + 18 * draw);
+    const sy = by - uy * (6 + 18 * draw);
+    cx.strokeStyle = look.blade;
+    cx.lineWidth = 1.5;
+    cx.beginPath();
+    cx.moveTo(tipA[0], tipA[1]);
+    cx.lineTo(sx, sy);
+    cx.lineTo(tipB[0], tipB[1]);
+    cx.stroke();
+    if (draw > 0) {
+      cx.strokeStyle = look.blade;
+      cx.lineWidth = 2.5;
+      cx.beginPath();
+      cx.moveTo(sx, sy);
+      cx.lineTo(bx + ux * 18, by + uy * 18);
+      cx.stroke();
+    }
+    cx.restore();
   }
 
   /** A fist look: the lead fist punches out along the move's angle (`sw[0]`) during active frames. */
@@ -349,7 +442,9 @@ export class Renderer {
     const ko = f.st === 'ko';
     const down = f.st === 'down' || ko;
     this.fighter(f, down, look.light, look.dark, lean, ko ? koAlpha(f) : f.inv > 0 ? 0.5 : 1, kw, kh);
-    if (!down && look.weapon === 'fist') {
+    if (!down && look.weapon === 'bow') {
+      this.bow(f, kw, kh);
+    } else if (!down && look.weapon === 'fist') {
       this.fist(f, kw, kh, m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : '#ffffff', ph === 'a');
     } else if (!down) {
       const trailColor = m?.tier === 2 ? '#ff4d7e' : m?.tier ? '#ffcf5a' : club ? (look.spark ?? '#ffffff') : '#ffffff';
@@ -503,7 +598,7 @@ export class Renderer {
     }
     cx.strokeStyle = '#ff4d7e';
     for (const q of g.projectiles) {
-      const b = projectileBox(q.x, q.y);
+      const b = projectileBox(q.x, q.y, q.kind);
       cx.strokeRect(b.x, b.y, b.w, b.h);
     }
   }

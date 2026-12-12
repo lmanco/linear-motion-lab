@@ -48,8 +48,8 @@ export interface Move {
   lunge?: number;
   /** Hover in the air during startup and active frames. */
   hang?: boolean;
-  /** Fires a projectile at this speed instead of using a hitbox. */
-  proj?: number;
+  /** Fires a projectile instead of using a hitbox: a speed (a wave), or arrows (see ProjDef). */
+  proj?: number | ProjDef;
   /** Velocity the attacker gets on the first active frame: [forward, vertical]. */
   self?: [number, number];
   /** Keep the self velocity for every active frame (dashing moves). */
@@ -89,6 +89,34 @@ export interface Move {
   spin?: boolean;
 }
 
+/**
+ * Projectiles beyond a plain wave: angled shots, piercing, volleys and arrows
+ * raining on the target's area. Shots leave on the first active frame and
+ * every `gap` frames after, so the active phase must be long enough for them.
+ */
+export interface ProjDef {
+  /** Forward speed per frame; for rain, the fall speed. */
+  speed: number;
+  /** Vertical speed per frame (negative rises): an angled shot. */
+  vy?: number;
+  /** Launch height above the feet (default 60). */
+  h?: number;
+  /** Frames it flies (default 70). */
+  range?: number;
+  /** Passes through, hitting each fighter once. */
+  pierce?: boolean;
+  /** Shots fired (default 1), one every `gap` frames (default 6). */
+  count?: number;
+  gap?: number;
+  /** Falls on the target's area from above instead, spread across this many pixels. */
+  rain?: number;
+  /** Render hint (default 'arrow'; a plain speed is a 'wave'). */
+  kind?: 'wave' | 'arrow';
+}
+
+/** A move's projectile as a ProjDef, if it fires one. */
+export const projOf = (m: Move): ProjDef | undefined => (typeof m.proj === 'number' ? { speed: m.proj, kind: 'wave' } : m.proj);
+
 export type MoveTable = Record<string, Move>;
 
 /** Fields the move table in the page lets you edit. */
@@ -110,7 +138,8 @@ export function nextOf(m: Move, dir: Dir): string | undefined {
  * body. Used by AI (and later semi-auto) to judge range.
  */
 export function reachOf(m: Move): number {
-  if (m.proj) return 600;
+  const p = projOf(m);
+  if (p) return p.rain ? 520 : Math.min(600, p.speed * (p.range ?? 70));
   const box = m.box ? m.box[0] + m.box[2] : 0;
   const lunge = m.lunge ? m.lunge * 1.6 * 4 : 0;
   const dash = m.self && m.hold ? m.self[0] * m.a : m.self ? m.self[0] * 4 : 0;

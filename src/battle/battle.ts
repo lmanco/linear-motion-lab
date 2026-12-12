@@ -1,5 +1,5 @@
 import type { CharacterDef, EnemyDef } from '../data/defs';
-import { phaseOf, type MoveTable } from '../data/moves';
+import { phaseOf, projOf, type MoveTable } from '../data/moves';
 import type { Sfx } from '../engine/audio';
 import {
   BODY_GAP, BUFFER_FRAMES, CANCEL_RECOVERY_FRACTION, GROUND_Y, INTRO_FRAMES, INTRO_WALK, INTRO_WALK_FRAMES,
@@ -352,7 +352,8 @@ export class Battle {
   cancelOpen(f: Fighter): boolean {
     const m = f.mv;
     if (f.st !== 'move' || !m || phaseOf(m, f.mf) === 's') return false;
-    if (!(f.conf || this.opt.whiff)) return false;
+    // A base shot is still in flight when the window closes, so it doesn't wait for its hit.
+    if (!(f.conf || this.opt.whiff || (m.tier === 0 && projOf(m)))) return false;
     return f.mf <= m.s + m.a + Math.ceil(m.r * CANCEL_RECOVERY_FRACTION);
   }
 
@@ -452,19 +453,24 @@ export class Battle {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const q = this.projectiles[i];
       q.x += q.vx;
+      q.y += q.vy;
       q.life--;
       if (!q.hit) {
         for (const d of this.fighters) {
-          if (d.team === q.team || !alive(d) || d.st === 'down' || d.inv > 0) continue;
-          if (!overlaps(projectileBox(q.x, q.y), hurtbox(d, d.char.body))) continue;
-          q.hit = true;
-          q.life = 0;
+          if (d.team === q.team || !alive(d) || d.st === 'down' || d.inv > 0 || q.struck.includes(d.uid)) continue;
+          if (!overlaps(projectileBox(q.x, q.y, q.kind), hurtbox(d, d.char.body))) continue;
+          q.struck.push(d.uid);
+          if (!q.pierce) {
+            q.hit = true;
+            q.life = 0;
+          }
           const owner = this.byUid(q.owner);
-          if (owner) strike(this, owner, d, q.move, Math.sign(q.vx), null, q.x, q.y, q.mid === owner.mid, false);
-          break;
+          if (owner) strike(this, owner, d, q.move, Math.sign(q.vx) || owner.face, null, q.x, q.y, q.mid === owner.mid, false);
+          if (!q.pierce) break;
         }
       }
-      if (q.life <= 0 || q.x < this.stage.l - 40 || q.x > this.stage.r + 40) this.projectiles.splice(i, 1);
+      // Gone when spent, off the stage, or into the floor.
+      if (q.life <= 0 || q.x < this.stage.l - 40 || q.x > this.stage.r + 40 || q.y > GROUND_Y) this.projectiles.splice(i, 1);
     }
   }
 

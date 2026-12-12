@@ -95,6 +95,8 @@ export const PARTY_AI = {
   arteChance: 0.85,
   arcaneChance: 0.5,
   reachMargin: 16,
+  /** Ranged characters back off only with this much stage behind them. */
+  keepRoom: 60,
 };
 /**
  * An air arte used on the ground: a straight-up hop at this fraction of the
@@ -106,3 +108,7 @@ export const CALLOUT_FRAMES = 75;
 export const CALLOUT_POP = 6;
 /** Battle starting spots: each party member after the first stands this far behind the one before. */
 export const PARTY_SPACING = 70;
+
+/** Rain projectiles (arrows on an area): how high above the floor they start, and their sideways drift per frame. */
+export const RAIN_HEIGHT = 420;
+export const RAIN_DRIFT = 1.5;

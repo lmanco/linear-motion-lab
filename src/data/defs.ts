@@ -42,7 +42,7 @@ export interface Motion {
   weight: number;
 }
 
-export type Weapon = 'sword' | 'club' | 'fist';
+export type Weapon = 'sword' | 'club' | 'fist' | 'bow';
 
 export interface Look {
   /** Body gradient. */
@@ -70,6 +70,8 @@ export interface CharacterDef {
   tpOnHit: number;
   /** Standing hurtbox size. */
   body: { w: number; h: number };
+  /** Ranged: party AI backs off when an enemy is closer than this. */
+  keep?: number;
   look: Look;
   /** Moves with local ids. */
   moves: Move[];

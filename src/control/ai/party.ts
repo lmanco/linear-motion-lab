@@ -67,7 +67,7 @@ export class PartyAI implements Controller {
 
     if (this.ordered && this.carryOut(b, f, this.ordered, toward, dist)) return;
     if (f.st === 'move') {
-      this.followUp(b, f, toward);
+      this.followUp(b, f, toward, dist);
       return;
     }
     if (f.st !== 'free' && f.st !== 'guard') return;
@@ -91,6 +91,13 @@ export class PartyAI implements Controller {
       this.plan = null;
       const [lo, hi] = PARTY_AI.rest;
       this.rest = lo + Math.floor(b.rng.next() * (hi - lo + 1));
+    }
+    // Ranged: between combos, back off from an enemy that got too close (while there's room).
+    const keep = f.char.keep;
+    if (keep && dist < keep && this.rest > 0 && f.x - toward * PARTY_AI.keepRoom > b.stage.l && f.x - toward * PARTY_AI.keepRoom < b.stage.r) {
+      it.h = -toward;
+      this.rest--;
+      return;
     }
     const reach = this.baseReach(b, f);
     if (dist > reach) {
@@ -140,12 +147,14 @@ export class PartyAI implements Controller {
   }
 
   /** During its own move: once the hit confirms and the cancel window opens, press the next step of the plan. */
-  private followUp(b: Battle, f: Fighter, toward: -1 | 1): void {
+  private followUp(b: Battle, f: Fighter, toward: -1 | 1, dist: number): void {
     const m = f.mv;
     const p = this.plan;
     if (!m || !p || this.pressedFor === f.mid || !b.cancelOpen(f)) return;
     this.pressedFor = f.mid;
-    if (m.tier === 0 && this.basePressed < p.base && nextOf(m, 'n')) {
+    const next = nextOf(m, 'n');
+    // Chain on only while the next step reaches (an archer's kick from range would whiff).
+    if (m.tier === 0 && this.basePressed < p.base && next && reachOf(b.moves[next]) >= dist) {
       this.basePressed++;
       b.queue(f, 'atk', null, toward);
     } else if (m.tier === 0 && p.arte && f.tp >= b.moves[p.arte].tp) {

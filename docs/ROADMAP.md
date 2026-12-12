@@ -895,6 +895,21 @@ there's one training mode, and its setup can be tuned all the way to a battle.
 target's area; semi-auto brawler runs in and punches a far target, stops
 approaching when you walk, and semi-auto archer fires from where it stands; auto mode keeps fighting while "controlled".
 
+**Shipped:** Wren (`bow`) is one data file plus a `bow` look and arrow
+drawing: Quick Shot ×2 then Snap Kick, Rising Shot (↑, angled up), Low Shot
+(↓), Hop-back Shot (side), air shots and Plunging Shot; Twin Shot, Arc Volley,
+Leg Shot, Piercing Arrow, Dive Shot (air), Backflip Shot (learned), Skyfall
+Barrage. Projectiles gained `ProjDef` (angle, height, range, pierce, volley
+count and gap, rain on the target's area). A base shot can chain or cancel
+before it lands. Party AI keeps an archer's distance (`keep`, backing off
+between combos while there's room) and only chains into a step that reaches
+(no Snap Kick from range). Semi-auto needed no change: a shot's reach is its
+flight distance, so it fires from where it stands.
+Checked in a sim: Piercing Arrow hits two Skitters in a row, Quick Shot only
+the first; Arc Volley lands across the target; semi-auto Wren fires without
+moving; semi-auto Pell runs in and punches a far target and stops when you
+walk; auto Wren backs off a Thornback while shooting it down.
+
 ### M7. Casting and Ysolde
 
 - Cast phase, cast circle and bar, interrupt on hit, effects as

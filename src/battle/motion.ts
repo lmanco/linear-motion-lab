@@ -1,7 +1,7 @@
-import { phaseOf, type Move } from '../data/moves';
+import { phaseOf, projOf, type Move } from '../data/moves';
 import {
   AIR_STEER, BACKSTEP, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
-  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, TRAINING_HP_REGEN,
+  JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, RAIN_DRIFT, RAIN_HEIGHT, TRAINING_HP_REGEN,
 } from '../engine/constants';
 import { hitbox, hurtbox, overlaps } from '../engine/geometry';
 import type { Battle } from './battle';
@@ -124,10 +124,9 @@ function stepMove(b: Battle, f: Fighter, m: Move): void {
         f.air = true;
       }
     }
-    if (m.proj)
-      b.projectiles.push({ x: f.x + f.face * 34, y: f.y - 60, vx: m.proj * f.face, move: m, life: 70, hit: false, owner: f.uid, team: f.team, mid: f.mid });
     b.sfx.play('swing');
   }
+  if (m.proj) fireShots(b, f, m);
   if (ph === 'a' && m.hold && m.self) f.vx = m.self[0] * f.face;
   if (m.land && ph === 'a') {
     // Stay active until landing, then jump straight to recovery.
@@ -172,4 +171,23 @@ export function findHits(b: Battle, f: Fighter, out: PendingHit[]): void {
 /** Applies the hits found this frame, in order. */
 export function applyHits(b: Battle, hits: PendingHit[]): void {
   for (const h of hits) if (!h.def.dying) strike(b, h.att, h.def, h.m, h.dir, h.fin, h.hx, h.hy, true);
+}
+
+/** A projectile move's shots: the first on the first active frame, then one every `gap` frames. */
+function fireShots(b: Battle, f: Fighter, m: Move): void {
+  const p = projOf(m)!;
+  const k = f.mf - (m.s + 1);
+  const gap = p.gap ?? 6;
+  const count = p.count ?? 1;
+  if (k < 0 || k % gap !== 0 || k / gap >= count || f.mf > m.s + m.a) return;
+  const base = { move: m, hit: false, owner: f.uid, team: f.team, mid: f.mid, kind: p.kind ?? 'arrow', pierce: !!p.pierce, struck: [] };
+  if (p.rain) {
+    // Rain on the target's area (or ahead), from above, spread evenly with a little jitter.
+    const t = b.targetOf(f);
+    const cx = t ? t.x : f.x + f.face * 260;
+    const x = cx - p.rain / 2 + (p.rain * (k / gap + 0.5)) / count + (b.rng.next() - 0.5) * 24;
+    b.projectiles.push({ ...base, x: x - f.face * RAIN_DRIFT * RAIN_HEIGHT / p.speed, y: GROUND_Y - RAIN_HEIGHT, vx: f.face * RAIN_DRIFT, vy: p.speed, life: p.range ?? 70 });
+    return;
+  }
+  b.projectiles.push({ ...base, x: f.x + f.face * 34, y: f.y - (p.h ?? 60), vx: p.speed * f.face, vy: p.vy ?? 0, life: p.range ?? 70 });
 }

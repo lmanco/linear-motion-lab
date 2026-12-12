@@ -20,6 +20,11 @@ export interface Projectile {
   x: number;
   y: number;
   vx: number;
+  vy: number;
+  kind: 'wave' | 'arrow';
+  /** Passes through; uids it already hit. */
+  pierce: boolean;
+  struck: number[];
   move: Move;
   life: number;
   hit: boolean;
