@@ -100,6 +100,12 @@ export const PARTY_AI = {
   reachMargin: 16,
   /** Ranged characters back off only with this much stage behind them. */
   keepRoom: 60,
+  /**
+   * Ranged characters, between combos: stand (facing the target) when it's
+   * within keep plus this, rather than walking back in; the band stops them
+   * turning around every frame at the keep line.
+   */
+  keepHold: 80,
   /** Casters: no spell with an enemy closer than this; heal an ally below this HP ratio; chance to cast instead of closing in. */
   castSafe: 150,
   healBelow: 0.55,

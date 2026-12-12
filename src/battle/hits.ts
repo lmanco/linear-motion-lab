@@ -13,10 +13,15 @@ const GUARD_SPARK = '#7fd8ff';
 const PARTY_HURT = '#f08a5d';
 const IRON_SPARK = '#c9d3e0';
 
-/** Damage from a move: base × attacker ATK / defender DEF. */
-/** Physical moves use ATK against DEF; spells (moves with a cast) M.ATK against M.DEF. Buffs count. */
+/**
+ * Damage from a move: base × attacker ATK / defender DEF (spells, moves with
+ * a cast: M.ATK / M.DEF), buffs included; enemies' times the enemy damage setting.
+ */
 export const damageOf = (m: Move, att: Fighter, def: Fighter): number =>
-  m.cast ? Math.round((m.dmg * statOf(att, 'matk')) / statOf(def, 'mdef')) : Math.round((m.dmg * statOf(att, 'atk')) / statOf(def, 'def'));
+  Math.round(
+    ((m.cast ? (m.dmg * statOf(att, 'matk')) / statOf(def, 'mdef') : (m.dmg * statOf(att, 'atk')) / statOf(def, 'def'))) *
+      (att.team === 'enemy' ? feel.enemyDmg : 1),
+  );
 
 /**
  * Hitstop for a hit: tier 2 freezes the whole battle; otherwise only the

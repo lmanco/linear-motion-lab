@@ -80,7 +80,7 @@ export class EnemyAI implements Controller {
       this.guardRolled = false;
       this.guarding = false;
     }
-    if (key && !this.guardRolled && (stuck || justFree || f.clock - this.threatSeen >= this.be.reaction)) {
+    if (key && !this.guardRolled && (stuck || justFree || f.clock - this.threatSeen >= this.be.reaction / feel.enemyPace)) {
       this.guardRolled = true;
       this.guarding = b.rng.next() < this.be.guardChance;
     }
@@ -105,7 +105,7 @@ export class EnemyAI implements Controller {
       // Just finished an attack: catch its breath before the next decision.
       this.restedAfter = f.mid;
       this.plan = 'wait';
-      this.next = Math.max(this.next, this.be.rest);
+      this.next = Math.max(this.next, Math.round(this.be.rest / feel.enemyPace));
     }
     if (it.guard) return;
 
@@ -135,7 +135,7 @@ export class EnemyAI implements Controller {
 
   private decide(b: Battle, dist: number): void {
     const [lo, hi] = this.be.think;
-    this.next = lo + Math.floor(b.rng.next() * (hi - lo + 1));
+    this.next = Math.round((lo + Math.floor(b.rng.next() * (hi - lo + 1))) / feel.enemyPace);
     const w = this.be.weights;
     const options: [Plan, number][] = [
       ['approach', dist > this.be.preferred ? w.approach : 0],

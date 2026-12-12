@@ -1,3 +1,4 @@
+import { feel } from '../engine/feel';
 import type { CharacterDef, DirSlots, EnemyDef, Slots } from '../data/defs';
 import type { Move, Stat } from '../data/moves';
 import { GROUND_Y } from '../engine/constants';
@@ -66,6 +67,8 @@ export interface Fighter extends Body {
   buffs: Buff[];
   /** Enemies: which entry of the setup's enemy list it is (respawns keep it); -1 for the party. */
   spot: number;
+  /** Most HP: the character's, times the enemy HP setting for enemies (when it was made). */
+  maxHp: number;
   /** Frame it last got out of hitstun or knockdown (combo memory, post-combo pause). */
   freeAt: number;
   /** Uid of whoever hit it last, guarded or not (wall push moves them back). */
@@ -95,10 +98,11 @@ function namespaceSlots(def: CharacterDef): Slots {
 }
 
 export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: Team, name: string, x: number): Fighter {
+  const maxHp = Math.round(char.stats.hp * (team === 'enemy' ? feel.enemyHp : 1));
   return {
     uid, char, team, name,
     x, y: GROUND_Y, vx: 0, vy: 0, face: team === 'party' ? 1 : -1, air: false, flash: 0, sq: 0,
-    hp: char.stats.hp, tp: char.stats.tp,
+    hp: maxHp, maxHp, tp: char.stats.tp,
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),

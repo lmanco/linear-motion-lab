@@ -7,7 +7,7 @@ import {
   enemy, enemySummary, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_ENEMIES, REPEAT_EVERY, repeatMoves, RULE_LABEL, setInParty, STAGE_LABEL,
   type SavedPresets, type TrainingSetup,
 } from '../data/training';
-import { clampFeel, COMBO_RULES, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
+import { clampFeel, COMBO_RULES, DEFAULT_FEEL, ENEMY_SETTINGS, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import type { ControlMode, LabOptions, Rules } from '../engine/types';
 import type { SetupChange } from './setup';
 import type { BattleMenu, MenuItem, MenuPage } from './menu';
@@ -435,6 +435,7 @@ function labPage(c: MenuContext): MenuPage {
     ['box', 'Show hitboxes'],
     ['slow', 'Half speed'],
     ['enemyHp', 'Enemy HP bars'],
+    ['castBar', 'Cast bars'],
     ['whiff', 'Cancel on whiff'],
     ['freeChain', 'Free arte chaining'],
     ['mute', 'Mute'],
@@ -458,7 +459,7 @@ function labPage(c: MenuContext): MenuPage {
           lab.changed();
         };
         return {
-          section: i === 0 ? 'Feel' : k === COMBO_RULES[0] ? 'Combo and guard rules' : undefined,
+          section: i === 0 ? 'Feel' : k === COMBO_RULES[0] ? 'Combo and guard rules' : k === ENEMY_SETTINGS[0] ? 'Enemies' : undefined,
           label: FEEL_LABEL[k],
           detail: feelText(k, feel[k]),
           adjust: (d) => set(d),
@@ -466,7 +467,7 @@ function labPage(c: MenuContext): MenuPage {
         };
       }),
       {
-        label: 'Reset feel and combo rules',
+        label: 'Reset feel, rules and enemies',
         run: () => {
           Object.assign(feel, DEFAULT_FEEL);
           lab.changed();

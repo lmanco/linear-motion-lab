@@ -32,14 +32,25 @@ export interface Feel {
   wakeInv: number;
   /** Post-combo pause: for this many frames after hitstun or knockdown, enemies guard what they see coming with no reaction delay. */
   pause: number;
+  /** Enemy HP (from the next fight on). */
+  enemyHp: number;
+  /** Damage enemies deal. */
+  enemyDmg: number;
+  /** Enemy pace: how quickly enemies react, decide and attack again (their AI's reaction, thinking and rest times divided by this). */
+  enemyPace: number;
 }
 
 /** The combo and guard rules (the rest are multipliers); the lab lists them in their own section. */
 export const COMBO_RULES: readonly (keyof Feel)[] = ['guardDmg', 'wallPush', 'comboMemory', 'wakeInv', 'pause'];
+/** How tough enemies are; the lab lists them in their own section. */
+export const ENEMY_SETTINGS: readonly (keyof Feel)[] = ['enemyHp', 'enemyDmg', 'enemyPace'];
 
 export const DEFAULT_FEEL: Readonly<Feel> = {
   pose: 1, speed: 1, knock: 1, launch: 1, gravity: 1, walk: 1, run: 2, cast: 1,
   guardDmg: 0.25, wallPush: 1, comboMemory: 20, wakeInv: 20, pause: 15,
+  // Tougher than the data by default: an all-auto party wins a bit over half of
+  // random Iterate battles, in about 35 s (it was 5 in 6, in 23 s, and too easy played).
+  enemyHp: 2, enemyDmg: 1.3, enemyPace: 1.3,
 };
 
 /** Each setting's range and step, for the lab controls. */
@@ -57,6 +68,9 @@ export const FEEL_RANGE: Record<keyof Feel, { min: number; max: number; step: nu
   comboMemory: { min: 0, max: 60, step: 5 },
   wakeInv: { min: 0, max: 60, step: 5 },
   pause: { min: 0, max: 40, step: 5 },
+  enemyHp: { min: 0.5, max: 5, step: 0.25 },
+  enemyDmg: { min: 0.5, max: 3, step: 0.1 },
+  enemyPace: { min: 0.5, max: 3, step: 0.1 },
 };
 
 export const FEEL_LABEL: Record<keyof Feel, string> = {
@@ -73,6 +87,9 @@ export const FEEL_LABEL: Record<keyof Feel, string> = {
   comboMemory: 'Combo memory',
   wakeInv: 'Wake-up invulnerability',
   pause: 'Post-combo pause',
+  enemyHp: 'Enemy HP',
+  enemyDmg: 'Enemy damage',
+  enemyPace: 'Enemy pace',
 };
 
 /** The live feel settings. */

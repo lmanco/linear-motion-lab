@@ -29,7 +29,7 @@ export interface Effect {
 export function weakestAlly(b: Battle, f: Fighter): Fighter {
   let best = f;
   for (const a of b.fighters)
-    if (a.team === f.team && alive(a) && a.hp / a.char.stats.hp < best.hp / best.char.stats.hp) best = a;
+    if (a.team === f.team && alive(a) && a.hp / a.maxHp < best.hp / best.maxHp) best = a;
   return best;
 }
 
@@ -97,7 +97,7 @@ function apply(b: Battle, f: Fighter, m: Move, e: EffectDef, d: Fighter, cx: num
   if (e.action === 'heal') {
     const amount = Math.round(((e.power ?? 0) * statOf(f, 'matk')) / 100);
     const before = d.hp;
-    d.hp = Math.min(d.char.stats.hp, d.hp + amount);
+    d.hp = Math.min(d.maxHp, d.hp + amount);
     b.numbers.push({ x: d.x + (b.rng.next() * 24 - 12), y: d.y - 108, v: d.hp - before, t: 42, c: HEAL_COLOR });
     b.spark(d.x, d.y - d.char.body.h / 2, HEAL_COLOR, 8);
     b.sfx.play('heal');

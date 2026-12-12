@@ -33,7 +33,7 @@ import { mainPage } from './ui/menuPages';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 loadFeel();
-const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false };
+const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false, castBar: false };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
 // Control mode per formation slot: whoever stands in it gets it. Defaults:
@@ -293,7 +293,7 @@ const iteratePanel = new IteratePanel(document.getElementById('iter')!, document
         outcome: ended ? (game.won ? 'won' : 'lost') : 'unfinished',
         time: clock(game.stats.frames),
         maxCombo: { hits: game.stats.maxHits, dmg: game.stats.maxDmg },
-        partyHp: Object.fromEntries(game.fighters.filter((f) => f.team === 'party').map((f) => [f.char.id, `${Math.round(f.hp)} / ${f.char.stats.hp}`])),
+        partyHp: Object.fromEntries(game.fighters.filter((f) => f.team === 'party').map((f) => [f.char.id, `${Math.round(f.hp)} / ${f.maxHp}`])),
         enemiesLeft: game.fighters.filter((f) => f.team === 'enemy' && !f.dying && f.st !== 'ko').length,
       },
       played: { presses: { ...input.usage }, gamepad: input.padUsed, ...deviceInfo() },

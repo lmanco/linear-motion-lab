@@ -1035,6 +1035,18 @@ TP and range compared across the characters, as a lab readout.
   gamepad's name, phone / tablet / desktop, browser, sizes; feel and combo rules, lab toggles, move table edits, build commit)
   and rolls again; Skip rolls without logging. A strip under the arena
   shows the battle and the log, downloaded or copied as JSON to hand back.
+- Too easy in play (the first log: difficulty 1, "barely had to do
+  anything"). Enemy HP, damage and pace settings in the lab, defaulting to
+  ×2 / ×1.3 / ×1.3; Iterate's enemy count follows the party (party size
+  plus 0-2). Simulated all-auto random battles: 20 of 24 won in 23 s
+  with a third of party HP lost before, 14 of 24 in 35 s with 59% lost
+  after.
+- The mage's party AI turned around every frame or so while waiting to cast:
+  backing off from an enemy inside its keep distance and walking back in
+  met at the line. Ranged party AI now backs off until it's half the new
+  hold band (keepHold 80) clear, then stands facing the target within the
+  band. Simulated: mage quick turns 429 → 3, archer 70 → 2; casts about the
+  same. Cast bars are a lab toggle, off by default.
 
 ### M8. Party AI strategies
 

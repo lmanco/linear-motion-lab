@@ -70,6 +70,8 @@ export interface LabOptions {
   mute: boolean;
   /** HP bars over enemies (off by default). */
   enemyHp: boolean;
+  /** A bar over a caster's head filling up to the spell's release. */
+  castBar: boolean;
 }
 
 /** What an enemy does: its own AI, stand still, always guard, attack without guarding or holding back, or repeat one move. */

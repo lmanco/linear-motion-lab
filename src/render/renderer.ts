@@ -77,7 +77,7 @@ export class Renderer {
     for (const f of order) {
       if (f.team === 'party') this.drawFighter(f);
     }
-    for (const f of g.fighters) this.castBar(f);
+    if (g.opt.castBar) for (const f of g.fighters) this.castBar(f);
     this.drawMarkers(g);
     this.drawParticles(g);
     this.drawNumbers(g);
@@ -598,13 +598,13 @@ export class Renderer {
     if (g.opt.enemyHp)
       for (const f of g.fighters) {
         if (f.team !== 'enemy' || !alive(f)) continue;
-        if (f !== t && f.hp >= f.char.stats.hp) continue;
+        if (f !== t && f.hp >= f.maxHp) continue;
         const w = 56;
         const y = this.overhead(f) - 14;
         cx.fillStyle = 'rgba(20,17,27,.8)';
         cx.fillRect(f.x - w / 2 - 1, y - 1, w + 2, 7);
         cx.fillStyle = '#f08a5d';
-        cx.fillRect(f.x - w / 2, y, w * (f.hp / f.char.stats.hp), 5);
+        cx.fillRect(f.x - w / 2, y, w * (f.hp / f.maxHp), 5);
       }
     if (!t) return;
     if (g.picking) {
@@ -652,7 +652,7 @@ export class Renderer {
     }
     cx.stroke();
     const label = t.name;
-    const hp = `${Math.ceil(t.hp)} / ${t.char.stats.hp}`;
+    const hp = `${Math.ceil(t.hp)} / ${t.maxHp}`;
     cx.font = `600 13px ${FONT}`;
     const hpW = cx.measureText(hp).width;
     cx.font = `700 16px ${FONT}`;
@@ -773,7 +773,7 @@ export class Renderer {
         cx.fillStyle = '#d8d0e4';
         cx.fillText(String(Math.floor(v)), x + w - 10, by + h);
       };
-      bar(y + 23, 7, p.hp, p.char.stats.hp, ko ? '#5a5368' : '#64b5ff');
+      bar(y + 23, 7, p.hp, p.maxHp, ko ? '#5a5368' : '#64b5ff');
       bar(y + 35, 5, p.tp, p.char.stats.tp, '#ffcf5a');
       // Buffs: a small tag per stat after the name, its underline running down with the timer.
       cx.font = `700 15px ${FONT}`;

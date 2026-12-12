@@ -1,7 +1,7 @@
 import type { Battle } from '../battle/battle';
 import { EDITABLE, editGet, editSet, TIER_NAMES, minFor, phaseOf, totalFrames, type EditableKey } from '../data/moves';
 import { partyConfig } from '../data/party.config';
-import { clampFeel, COMBO_RULES, DEFAULT_FEEL, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
+import { clampFeel, COMBO_RULES, DEFAULT_FEEL, ENEMY_SETTINGS, feel, FEEL_LABEL, FEEL_RANGE, feelText, type Feel } from '../engine/feel';
 import { ALL_DEFAULT_MOVES, CHARACTERS, ENEMIES } from '../data/roster';
 import { clearBindings, clearMoves, loadMoves, saveBindings, saveFeel, saveMoves, saveMute } from '../data/storage';
 import { BUTTONS, KEY_SLOTS, defaultBindings, keyName, padName, type Btn, type Input } from '../engine/input';
@@ -42,6 +42,7 @@ export class Panel {
     bind('oBox', 'box');
     bind('oSlow', 'slow');
     bind('oEnemyHp', 'enemyHp');
+    bind('oCast', 'castBar');
     bind('oWhiff', 'whiff');
     bind('oChain', 'freeChain');
     const mute = $<HTMLInputElement>('oMute');
@@ -188,7 +189,9 @@ export class Panel {
         const head =
           k === COMBO_RULES[0]
             ? `<h3 class="sub">Combo and guard rules</h3><p class="note">How much guard lets through, how a combo ends and what the one hit gets afterwards; 0 turns each off. Damage through guard: the share of a guarded hit's damage that still lands (it never KOs). Wall push: knockback the target can't take at the stage edge pushes you back. Combo memory: a hit this soon after it got free carries on the combo (hitstun decay keeps counting). Wake-up invulnerability: after a knockdown. Post-combo pause: enemies on their own AI guard at once for this long after hitstun or a knockdown.</p>`
-            : '';
+            : k === ENEMY_SETTINGS[0]
+              ? `<h3 class="sub">Enemies</h3><p class="note">How tough enemies are, for the difficulty: HP (from the next fight), the damage they deal, and their pace (how quickly they react, decide and attack again).</p>`
+              : '';
         return `${head}<label><span>${FEEL_LABEL[k]}</span><input type="range" data-feel="${k}" min="${r.min}" max="${r.max}" step="${r.step}" value="${feel[k]}" aria-label="${FEEL_LABEL[k]}"><output>${feelText(k, feel[k])}</output></label>`;
       })
       .join('');
@@ -198,7 +201,7 @@ export class Panel {
   syncOptions(): void {
     this.renderFeel();
     const o = this.g.opt;
-    for (const [id, k] of [['oBox', 'box'], ['oSlow', 'slow'], ['oEnemyHp', 'enemyHp'], ['oWhiff', 'whiff'], ['oChain', 'freeChain']] as const)
+    for (const [id, k] of [['oBox', 'box'], ['oSlow', 'slow'], ['oEnemyHp', 'enemyHp'], ['oCast', 'castBar'], ['oWhiff', 'whiff'], ['oChain', 'freeChain']] as const)
       $<HTMLInputElement>(id).checked = o[k];
     this.setMute(o.mute);
   }

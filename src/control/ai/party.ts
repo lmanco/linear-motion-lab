@@ -47,11 +47,15 @@ export class PartyAI implements Controller {
   }
 
   attach(): void {
+    this.backing = false;
     this.ordered = null;
     this.plan = null;
     this.threat = '';
     this.guarding = false;
   }
+
+  /** Ranged: backing off from a close enemy (see think). */
+  private backing = false;
 
   think(b: Battle, f: Fighter): void {
     const it = f.intent;
@@ -97,13 +101,20 @@ export class PartyAI implements Controller {
       this.rest = lo + Math.floor(b.rng.next() * (hi - lo + 1));
       this.castRoll = b.rng.next();
     }
-    // Ranged: between combos, back off from an enemy that got too close (while there's room).
+    // Ranged, between combos: back off from an enemy that got too close (while
+    // there's room), on until it's half the hold band clear (so an enemy
+    // walking in doesn't make it turn every few frames), then hold there
+    // facing it rather than walking back in.
     const keep = f.char.keep;
-    if (keep && dist < keep && this.rest > 0 && f.x - toward * PARTY_AI.keepRoom > b.stage.l && f.x - toward * PARTY_AI.keepRoom < b.stage.r) {
-      it.h = -toward;
+    if (keep && this.rest > 0 && dist < keep + PARTY_AI.keepHold) {
+      const back = f.x - toward * PARTY_AI.keepRoom;
+      const room = back > b.stage.l && back < b.stage.r;
+      this.backing = room && (dist < keep || (this.backing && dist < keep + PARTY_AI.keepHold / 2));
+      if (this.backing) it.h = -toward;
       this.rest--;
       return;
     }
+    this.backing = false;
     const reach = this.baseReach(b, f);
     // A caster heals whoever needs it, and casts from range, but not with an attack coming or an enemy close.
     if (this.rest <= 0 && !key) {
@@ -210,7 +221,7 @@ export class PartyAI implements Controller {
     if (near) return undefined;
     const id = (m: Move) => `${f.char.id}.${m.id}`;
     const allies = b.fighters.filter((a) => a.team === f.team && alive(a));
-    const low = allies.filter((a) => a.hp / a.char.stats.hp < PARTY_AI.healBelow);
+    const low = allies.filter((a) => a.hp / a.maxHp < PARTY_AI.healBelow);
     const heals = spells.filter((s) => s.effect?.action === 'heal');
     if (low.length && heals.length) {
       // Several hurt: an area heal if there is one.
