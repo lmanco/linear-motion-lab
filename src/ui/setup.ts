@@ -14,7 +14,7 @@ export interface SetupHooks {
   enemies: { id: string; name: string }[];
   /** An enemy type's data, for the moves it can repeat. */
   enemyDef(id: string): CharacterDef;
-  presets: { room(): void; battle(): void };
+  presets: { room(): void; battle(): void; iterate(): void };
   saved: SavedPresets;
   changed(what: SetupChange): void;
 }
@@ -53,7 +53,7 @@ export class SetupPanel {
       return `<div class="enemy"><span class="muted">${i + 1}</span>${sel('', enemies.map((x) => [x.id, x.name]), e.id, at('type'))}${sel('', ENEMY_MODES.map((m) => [m, ENEMY_MODE_LABEL[m]]), e.mode, at('mode'))}${repeat}<button${at('del')} aria-label="Remove enemy ${i + 1}">Remove</button></div>`;
     };
     this.root.innerHTML = `
-<div class="row"><span class="lbl">Presets</span><button id="sRoom">Training room</button><button id="sBattle">Battle</button><button id="sSave">Save as preset</button></div>
+<div class="row"><span class="lbl">Presets</span><button id="sRoom">Training room</button><button id="sBattle">Battle</button><button id="sIterate">Iterate</button><button id="sSave">Save as preset</button></div>
 ${this.h.saved
       .names()
       .map(
@@ -93,6 +93,10 @@ ${this.h.saved
     });
     $('sBattle').addEventListener('click', () => {
       this.h.presets.battle();
+      done('layout');
+    });
+    $('sIterate').addEventListener('click', () => {
+      this.h.presets.iterate();
       done('layout');
     });
     $('sSave').addEventListener('click', () => {

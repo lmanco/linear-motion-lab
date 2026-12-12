@@ -40,6 +40,27 @@ export const REPEAT_EVERY = { min: 20, max: 240, step: 10, def: 60 };
 
 export const enemy = (id: string, mode: EnemyMode = 'ai'): EnemySetup => ({ id, mode, move: 'atk.n', every: REPEAT_EVERY.def, walk: false });
 
+/** Iterate: how many party members and enemies a random setup can have. */
+export const ITERATE = { party: [1, 4], enemies: [1, 5] } as const;
+
+/**
+ * A random battle for the Iterate preset: a random party (1-4, in random
+ * order, so who's in your slot changes too) against 1-5 random enemies on
+ * their own AI, with the battle's rules on the wide stage. Not the dummy.
+ */
+export function iteratePreset(roster: string[], enemyIds: string[], rnd: () => number = Math.random): TrainingSetup {
+  const int = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
+  const pool = [...roster];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const party = pool.slice(0, Math.min(pool.length, int(ITERATE.party[0], ITERATE.party[1])));
+  const types = enemyIds.filter((id) => id !== 'dummy');
+  const enemies = Array.from({ length: int(ITERATE.enemies[0], ITERATE.enemies[1]) }, () => enemy(types[int(0, types.length - 1)]));
+  return { party, enemies, stage: 'wide', rules: { ...BATTLE_RULES } };
+}
+
 export const ROOM_RULES: Rules = { regen: true, partyKo: false, enemyDamage: false, respawn: true, outcome: false };
 export const BATTLE_RULES: Rules = { regen: false, partyKo: true, enemyDamage: true, respawn: false, outcome: true };
 

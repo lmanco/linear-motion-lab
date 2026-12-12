@@ -1023,6 +1023,19 @@ TP and range compared across the characters, as a lab readout.
   range. Scripted Skyfall spam: 15 → 8 a minute.
 - The move table has a Range column (projectile flight frames).
 
+### Done early: Iterate
+
+- A preset (quick bar, Training card, menu) that rolls a random battle,
+  fought to victory or defeat; then a feedback form over the arena (in
+  place of the results panel; battle buttons wait while it's open):
+  difficulty 1-10, pace, hit impact, enemies, control, felt good / felt
+  bad / notes. Retry replays the same battle. Save and next logs an entry
+  (setup with control modes, outcome, time, max combo, HP left, what it
+  was played on and with: presses per keyboard / gamepad / touch, the
+  gamepad's name, phone / tablet / desktop, browser, sizes; feel and combo rules, lab toggles, move table edits, build commit)
+  and rolls again; Skip rolls without logging. A strip under the arena
+  shows the battle and the log, downloaded or copied as JSON to hand back.
+
 ### M8. Party AI strategies
 
 - Aggressive / defensive / support from 3.7, set from the lab panel until M9.

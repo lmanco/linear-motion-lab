@@ -108,6 +108,10 @@ export class Input {
   private padIndex = -1;
   private info: PadInfo | null = null;
   capture: Capture | null = null;
+  /** Battle-button presses per device since clearUsage (what a battle was played with). */
+  usage = { keyboard: 0, gamepad: 0, touch: 0 };
+  /** The gamepad that last pressed a battle button since clearUsage (its id), or ''. */
+  padUsed = '';
   /** Called on any press, so audio can unlock on a user gesture. */
   onPress: () => void = () => {};
   /** Called when a gamepad connects or disconnects. */
@@ -131,14 +135,17 @@ export class Input {
         return;
       }
       const t = e.target as Element | null;
-      if (t?.matches?.('input[type=number], select')) return;
+      if (t?.matches?.('input[type=number], input[type=text], textarea, select')) return;
       // A focused page button keeps Space and Enter; every other bound key still plays.
       if (t?.matches?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
       const b = this.keyLookup(e.code);
       if (!b || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       this.onPress();
-      if (!e.repeat) this.taps.add(b);
+      if (!e.repeat) {
+        this.taps.add(b);
+        this.usage.keyboard++;
+      }
       this.down.add(b);
     });
     win.addEventListener('keyup', (e) => {
@@ -159,6 +166,7 @@ export class Input {
         this.onPress();
         this.down.add(b);
         this.taps.add(b);
+        this.usage.touch++;
       });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave'])
         el.addEventListener(ev, () => this.down.delete(b));
@@ -249,7 +257,18 @@ export class Input {
     if (Math.hypot(rx, ry) > RIGHT_STICK)
       next.add(Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 'scRight' : 'scLeft') : ry > 0 ? 'scDown' : 'scUp');
     if (next.size && !this.pad.size) this.onPress();
-    for (const b of next) if (!this.pad.has(b)) this.taps.add(b);
+    for (const b of next)
+      if (!this.pad.has(b)) {
+        this.taps.add(b);
+        this.usage.gamepad++;
+        this.padUsed = g.id;
+      }
     this.pad = next;
+  }
+
+  /** Starts counting what's pressed afresh (a new battle). */
+  clearUsage(): void {
+    this.usage = { keyboard: 0, gamepad: 0, touch: 0 };
+    this.padUsed = '';
   }
 }

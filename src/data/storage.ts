@@ -37,6 +37,16 @@ export function loadMoves(): MoveTable {
   return table;
 }
 
+/** The move table edits as saved (values that differ from the defaults, by move id). */
+export function loadMoveEdits(): Record<string, Record<string, number>> {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Saves only the values that differ from the defaults. */
 export function saveMoves(table: MoveTable): void {
   const out: Record<string, Record<string, number>> = {};

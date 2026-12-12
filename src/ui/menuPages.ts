@@ -27,7 +27,7 @@ export interface MenuContext {
     t: TrainingSetup;
     enemies: { id: string; name: string }[];
     enemyDef(id: string): CharacterDef;
-    presets: { room(): void; battle(): void };
+    presets: { room(): void; battle(): void; iterate(): void };
     saved: SavedPresets;
     changed(what: SetupChange): void;
   };
@@ -233,6 +233,7 @@ function trainingPage(c: MenuContext): MenuPage {
       const presets: MenuItem[] = [
         { section: 'Presets', label: 'Training room', detail: 'You and the dummy', run: () => (tr.presets.room(), apply('layout')) },
         { label: 'Battle', detail: 'Whole party, real rules', run: () => (tr.presets.battle(), apply('layout')) },
+        { label: 'Iterate', detail: 'A random battle; notes go under the arena', run: () => (tr.presets.iterate(), apply('layout')) },
         ...tr.saved.names().map((n, i): MenuItem => ({ label: n, detail: 'Saved', run: () => c.menu.push(presetPage(c, i)) })),
         {
           label: 'Save current setup as preset',

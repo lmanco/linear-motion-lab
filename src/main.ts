@@ -11,8 +11,11 @@ import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
-import { loadBindings, loadControl, loadLoadout, loadFeel, loadMoves, loadMute, loadPresets, loadSetup, saveControl, saveFeel, saveLoadout, savePresets, saveSetup } from './data/storage';
-import { battlePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
+import { loadBindings, loadControl, loadLoadout, loadFeel, loadMoves, loadMoveEdits, loadMute, loadPresets, loadSetup, saveControl, saveFeel, saveLoadout, savePresets, saveSetup } from './data/storage';
+import { battlePreset, iteratePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
+import { deviceInfo, loadFeedback, loadIterate, saveIterate } from './data/feedback';
+import { IteratePanel } from './ui/iterate';
+import { clock } from './battle/results';
 import { SetupPanel, type SetupChange } from './ui/setup';
 import { QuickBar } from './ui/quick';
 import { SHORTCUT_DIRS } from './data/loadout';
@@ -82,6 +85,7 @@ const savedPresets: SavedPresets = {
   load: (i) => {
     const p = saved[i];
     if (!p) return;
+    endIterating();
     usePreset(structuredClone(p.setup));
     control.length = 0;
     control.push(...p.control);
@@ -169,6 +173,8 @@ function useShortcut(k: number): void {
 }
 const game = new Battle(loadMoves(), opt, sfx, setup, controllerFor);
 const renderer = new Renderer(canvas);
+// Dev server only: the battle, for poking at it from the console.
+if (import.meta.env.DEV) (window as unknown as { lml: unknown }).lml = { game, input };
 const results = new ResultsPanel(document.getElementById('arena')!, () => {
   results.hide();
   game.reset();
@@ -188,7 +194,15 @@ const menuContext = {
     t,
     enemies: Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name })),
     enemyDef: (id: string) => ENEMIES[id],
-    presets: { room: () => usePreset(roomPreset(t.party[0])), battle: () => usePreset(battlePreset(rosterIds, encounter)) },
+    presets: {
+      room: () => (endIterating(), usePreset(roomPreset(t.party[0]))),
+      battle: () => (endIterating(), usePreset(battlePreset(rosterIds, encounter))),
+      iterate: () => {
+        iterState.on = true;
+        saveIterate(iterState);
+        rollIterate();
+      },
+    },
     saved: savedPresets,
     changed: (what: SetupChange) => {
       setupChanged(what);
@@ -234,6 +248,7 @@ const panel = new Panel(game, input, {
 function setupChanged(what: SetupChange): void {
   saveSetup(t);
   quickBar.render();
+  iteratePanel.render();
   if (what === 'enemyMode') {
     game.reassignEnemies();
   } else if (what === 'layout') {
@@ -241,6 +256,69 @@ function setupChanged(what: SetupChange): void {
     game.reset();
   }
 }
+
+// Iterate: random battles, each with a note, logged to hand back later.
+const iterState = loadIterate();
+const feedbackLog = loadFeedback();
+
+/** A new random setup; the other formation slots go on Auto so the party fights (yours keeps its mode). */
+function rollIterate(): void {
+  usePreset(iteratePreset(rosterIds, Object.keys(ENEMIES)));
+  for (let i = 1; i < 4; i++) control[i] = 'auto';
+  saveControl(control);
+}
+
+/** Picking another preset ends iterating (the log stays). */
+function endIterating(): void {
+  if (!iterState.on) return;
+  iterState.on = false;
+  saveIterate(iterState);
+}
+
+const iteratePanel = new IteratePanel(document.getElementById('iter')!, document.getElementById('arena')!, {
+  state: iterState,
+  log: feedbackLog,
+  summary: () => {
+    const counts = new Map<string, number>();
+    for (const e of t.enemies) counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
+    const foes = [...counts].map(([id, n]) => `${ENEMIES[id].name}${n > 1 ? ` ×${n}` : ''}`).join(', ');
+    return `${t.party.map(nameOf).join(', ')} vs ${foes || 'no one'}`;
+  },
+  snapshot: () => {
+    const ended = game.won !== null;
+    return {
+      build: __BUILD__,
+      setup: { party: t.party.map((id, i) => ({ id, control: slotMode(i) })), enemies: t.enemies.map((e) => (e.mode === 'repeat' ? { ...e } : { id: e.id, mode: e.mode })), stage: t.stage, rules: { ...t.rules } },
+      result: {
+        outcome: ended ? (game.won ? 'won' : 'lost') : 'unfinished',
+        time: clock(game.stats.frames),
+        maxCombo: { hits: game.stats.maxHits, dmg: game.stats.maxDmg },
+        partyHp: Object.fromEntries(game.fighters.filter((f) => f.team === 'party').map((f) => [f.char.id, `${Math.round(f.hp)} / ${f.char.stats.hp}`])),
+        enemiesLeft: game.fighters.filter((f) => f.team === 'enemy' && !f.dying && f.st !== 'ko').length,
+      },
+      played: { presses: { ...input.usage }, gamepad: input.padUsed, ...deviceInfo() },
+      feel: { ...feel },
+      lab: { whiff: opt.whiff, freeChain: opt.freeChain, slow: opt.slow },
+      moveEdits: loadMoveEdits(),
+    };
+  },
+  retry: () => {
+    game.reset();
+    canvas.focus({ preventScroll: true });
+  },
+  next: () => {
+    rollIterate();
+    setupChanged('layout');
+    setupPanel.render();
+  },
+  setOn: (on) => {
+    if (on) menuContext.training.presets.iterate();
+    else endIterating();
+    setupChanged(on ? 'layout' : 'live');
+    setupPanel.render();
+  },
+  refocus: () => canvas.focus({ preventScroll: true }),
+});
 
 const quickBar = new QuickBar(document.getElementById('quick')!, {
   t,
@@ -298,6 +376,7 @@ canvas.addEventListener('pointerdown', () => {
 /** Turns newly pressed buttons into lab commands or buffered battle actions. */
 function handlePresses(): void {
   for (const b of input.poll()) {
+    if (iteratePanel.press(b)) continue;
     if (results.press(b)) continue;
     if (menu.press(b)) continue;
     if (game.picking) {
@@ -327,14 +406,25 @@ function handlePresses(): void {
 // Fixed 60 fps simulation, rendered every animation frame.
 let acc = 0;
 let last = performance.now();
+// The battle's frame count, to notice it starting over (what it's played with is counted per battle).
+let lastBattleFrame = 0;
 function frame(now: number): void {
   const dt = Math.min(100, now - last);
   last = now;
+  if (game.frame < lastBattleFrame) input.clearUsage();
+  lastBattleFrame = game.frame;
   handlePresses();
   updateTargeting(dt);
   // The results panel opens when the battle ends, and closes if the battle is reset from the lab panel.
-  if (game.phase === 'results' && !results.open) results.show(game.won === true, game.stats);
-  else if (game.phase !== 'results' && results.open) results.hide();
+  // Iterating, the feedback form takes the results panel's place.
+  if (game.phase === 'results') {
+    if (iterState.on) {
+      if (!iteratePanel.formOpen) iteratePanel.openForm(game.won === true, game.stats);
+    } else if (!results.open) results.show(game.won === true, game.stats);
+  } else {
+    if (results.open) results.hide();
+    if (iteratePanel.formOpen) iteratePanel.closeForm();
+  }
   if (game.picking || menu.open) {
     // The battle waits while a target is picked or the menu is open.
     acc = 0;
