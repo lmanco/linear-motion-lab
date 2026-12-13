@@ -1218,6 +1218,29 @@ a hit keeps the item.
 with four characters, switch and re-assign mid-fight, use items, and reach a
 graded results screen, while training mode still has every lab tool.
 
+### Later (after the MVP, wanted eventually)
+
+Not scheduled yet; noted so the earlier milestones leave room for them.
+
+- **Items, in full:** M15 brings three items with a shared stock. Later
+  comes a proper item list: healing, TP, revive, cures for each ailment,
+  stat boosts, items thrown at enemies. Party AI uses them too, and
+  strategy covers when it does.
+- **Equipment:** a weapon, armour and accessories per character, changing
+  the battle stats. Draft 2 keeps battle stats apart from base stats for
+  this. Accessories with effects, such as ailment resistance, TP gain and
+  guard damage, are part of it.
+- **Weakness and resistance:** elements on artes and spells, and per-enemy
+  (later per-character) weak, resistant, immune or absorb. A weak hit shows
+  as such, and it may count for more stagger or hitstun as well as damage.
+- **Status ailments:** for example poison, paralysis (slower, with missed
+  inputs), stun (can't act), seal (no artes) and slow. Each has a chance
+  (LUCK counts), a duration, a cure, resistance, and a visible marker.
+  Enemies can give them and get them.
+- **Buffs and debuffs:** buffs exist (`fighter.buffs`, read through
+  `statOf`). Debuffs on enemies come next, with stacking rules, durations
+  and markers over the fighter, and dispel or cure items and spells.
+
 ---
 
 ## 5. Open questions
