@@ -1,3 +1,4 @@
+import { DIFFICULTY_LABEL, LOCK_LABEL, type RandomOptions } from '../data/random';
 import type { Battle } from '../battle/battle';
 import { alive } from '../battle/fighter';
 import type { CharacterDef, Dir } from '../data/defs';
@@ -27,7 +28,8 @@ export interface MenuContext {
     t: TrainingSetup;
     enemies: { id: string; name: string }[];
     enemyDef(id: string): CharacterDef;
-    presets: { room(): void; battle(): void; iterate(): void };
+    presets: { room(): void; battle(): void; random(): void; iterate(): void; newRandom(): void };
+    random: { opts: RandomOptions; changed(): void };
     saved: SavedPresets;
     changed(what: SetupChange): void;
   };
@@ -233,7 +235,8 @@ function trainingPage(c: MenuContext): MenuPage {
       const presets: MenuItem[] = [
         { section: 'Presets', label: 'Training room', detail: 'You and the dummy', run: () => (tr.presets.room(), apply('layout')) },
         { label: 'Battle', detail: 'Whole party, real rules', run: () => (tr.presets.battle(), apply('layout')) },
-        { label: 'Iterate', detail: 'A random battle; notes go under the arena', run: () => (tr.presets.iterate(), apply('layout')) },
+        { label: 'Random battle', detail: 'By the options below', run: () => (tr.presets.random(), apply('layout')) },
+        { label: 'Iterate', detail: 'Random battles, a note after each', run: () => (tr.presets.iterate(), apply('layout')) },
         ...tr.saved.names().map((n, i): MenuItem => ({ label: n, detail: 'Saved', run: () => c.menu.push(presetPage(c, i)) })),
         {
           label: 'Save current setup as preset',
@@ -245,6 +248,39 @@ function trainingPage(c: MenuContext): MenuPage {
             c.menu.refresh();
           },
         },
+      ];
+      // Random battle options: saved, used at the next roll.
+      const ro = tr.random.opts;
+      const sizes = [1, 2, 3, 4] as const;
+      const sizeItem = (label: string, i: 0 | 1): MenuItem => {
+        const change = (d: -1 | 1) => {
+          const v = Math.min(4, Math.max(1, ro.size[i] + d));
+          ro.size = i === 0 ? [v, Math.max(v, ro.size[1])] : [Math.min(v, ro.size[0]), v];
+          tr.random.changed();
+        };
+        return { label, detail: String(ro.size[i]), adjust: change, run: () => (change(ro.size[i] === sizes[3] ? -1 : 1), c.menu.refresh()) };
+      };
+      const toggle = (label: string, on: boolean, flip: () => void, yes: string, no: string): MenuItem => {
+        const change = () => (flip(), tr.random.changed());
+        return { label, detail: on ? yes : no, adjust: change, run: () => (change(), c.menu.refresh()) };
+      };
+      const random: MenuItem[] = [
+        { section: 'Random battle', label: 'New random battle', detail: 'Rolls by these', run: () => (tr.presets.newRandom(), apply('layout')) },
+        {
+          label: 'Party',
+          detail: LOCK_LABEL[ro.lock],
+          adjust: (d) => ((ro.lock = step(['none', 'lead', 'party'] as const, ro.lock, d)), tr.random.changed()),
+          run: () => ((ro.lock = step(['none', 'lead', 'party'] as const, ro.lock, 1)), tr.random.changed(), c.menu.refresh()),
+        },
+        ...(ro.lock === 'party' ? [] : [sizeItem('Smallest party', 0), sizeItem('Largest party', 1)]),
+        {
+          label: 'Difficulty',
+          detail: DIFFICULTY_LABEL[ro.difficulty],
+          adjust: (d) => ((ro.difficulty = step(['low', 'normal', 'high'] as const, ro.difficulty, d)), tr.random.changed()),
+          run: () => ((ro.difficulty = step(['low', 'normal', 'high'] as const, ro.difficulty, 1)), tr.random.changed(), c.menu.refresh()),
+        },
+        toggle('Enemy group', ro.lockEnemies, () => (ro.lockEnemies = !ro.lockEnemies), 'Keep', 'Random'),
+        toggle('Start surrounded', ro.surround, () => (ro.surround = !ro.surround), 'Sometimes', 'Never'),
       ];
       const party = c.roster.map((r, k): MenuItem => {
         const slot = t.party.indexOf(r.def.id);
@@ -307,7 +343,7 @@ function trainingPage(c: MenuContext): MenuPage {
           run: () => (toggle(), c.menu.refresh()),
         };
       });
-      return [...presets, ...party, ...enemies, ...where, ...rules];
+      return [...presets, ...random, ...party, ...enemies, ...where, ...rules];
     },
   };
 }

@@ -105,6 +105,8 @@ export interface Behaviour {
 export interface EnemyDef extends CharacterDef {
   /** Its AI ("their own AI" in training). */
   behaviour?: Behaviour;
+  /** What it costs in a random battle's budget (data/random.ts); without one it's never rolled. */
+  cost?: number;
   /** Hitstun decay for this enemy, overriding HITSTUN_DECAY. */
   decay?: { from: number; per: number; min: number };
 }

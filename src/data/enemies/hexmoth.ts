@@ -9,6 +9,8 @@ export const HEXMOTH: EnemyDef = {
   id: 'hexmoth',
   name: 'Hexmoth',
   role: 'enemy',
+  /** Random battle cost: Skitter and Hexmoth are 1. */
+  cost: 1,
   stats: { hp: 700, tp: 0, atk: 80, def: 70, matk: 110, mdef: 120, agl: 100, luck: 100 },
   motion: { walk: 3.2, jumpVy: 0, jumpVx: 0, weight: 0.9 },
   tpOnHit: 0,

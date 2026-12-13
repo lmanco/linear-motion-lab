@@ -12,9 +12,11 @@ import { HumanController } from './control/human';
 import { partyConfig } from './data/party.config';
 import { CHARACTERS, ENEMIES } from './data/roster';
 import { loadBindings, loadControl, loadLoadout, loadFeel, loadMoves, loadMoveEdits, loadMute, loadPresets, loadSetup, saveControl, saveFeel, saveLoadout, savePresets, saveSetup } from './data/storage';
-import { battlePreset, iteratePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
+import { battlePreset, layout, roomPreset, type SavedPresets, type TrainingSetup } from './data/training';
 import { deviceInfo, loadFeedback, loadIterate, saveIterate } from './data/feedback';
 import { IteratePanel } from './ui/iterate';
+import { loadRandom, randomBattle, saveRandom } from './data/random';
+import { changedFromDefaults } from './data/changes';
 import { clock } from './battle/results';
 import { SetupPanel, type SetupChange } from './ui/setup';
 import { QuickBar } from './ui/quick';
@@ -64,7 +66,7 @@ buildSetup();
 /** The battle's starting line-up from the training setup. */
 function buildSetup(): void {
   setup.stage = t.stage === 'room' ? TRAINING_STAGE : encounter.stage;
-  const pos = layout(t, PARTY_SPACING, setup.stage.r);
+  const pos = layout(t, PARTY_SPACING, setup.stage.r, setup.stage.l);
   setup.party = t.party.map((c, i) => ({ char: CHARACTERS[c], name: nameOf(c), x: pos.party[i] }));
   setup.enemies = t.enemies.map((e, i) => ({ char: ENEMIES[e.id], x: pos.enemies[i] }));
 }
@@ -86,6 +88,7 @@ const savedPresets: SavedPresets = {
     const p = saved[i];
     if (!p) return;
     endIterating();
+    endRandom();
     usePreset(structuredClone(p.setup));
     control.length = 0;
     control.push(...p.control);
@@ -175,11 +178,21 @@ const game = new Battle(loadMoves(), opt, sfx, setup, controllerFor);
 const renderer = new Renderer(canvas);
 // Dev server only: the battle, for poking at it from the console.
 if (import.meta.env.DEV) (window as unknown as { lml: unknown }).lml = { game, input };
-const results = new ResultsPanel(document.getElementById('arena')!, () => {
-  results.hide();
-  game.reset();
-  canvas.focus({ preventScroll: true });
-});
+const results = new ResultsPanel(
+  document.getElementById('arena')!,
+  () => {
+    results.hide();
+    game.reset();
+    canvas.focus({ preventScroll: true });
+  },
+  () => {
+    results.hide();
+    menuContext.training.presets.newRandom();
+    setupChanged('layout');
+    setupPanel.render();
+    canvas.focus({ preventScroll: true });
+  },
+);
 
 const menu = new BattleMenu(document.getElementById('arena')!);
 menu.onClose = () => canvas.focus({ preventScroll: true });
@@ -195,12 +208,31 @@ const menuContext = {
     enemies: Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name })),
     enemyDef: (id: string) => ENEMIES[id],
     presets: {
-      room: () => (endIterating(), usePreset(roomPreset(t.party[0]))),
-      battle: () => (endIterating(), usePreset(battlePreset(rosterIds, encounter))),
+      room: () => (endIterating(), endRandom(), usePreset(roomPreset(t.party[0]))),
+      battle: () => (endIterating(), endRandom(), usePreset(battlePreset(rosterIds, encounter))),
+      random: () => {
+        endIterating();
+        randState.on = true;
+        rollRandom();
+      },
       iterate: () => {
         iterState.on = true;
         saveIterate(iterState);
-        rollIterate();
+        randState.on = true;
+        rollRandom();
+      },
+      newRandom: () => {
+        randState.on = true;
+        rollRandom();
+      },
+    },
+    random: {
+      get opts() {
+        return randState.opts;
+      },
+      changed: () => {
+        saveRandom(randState);
+        setupPanel.render();
       },
     },
     saved: savedPresets,
@@ -257,16 +289,31 @@ function setupChanged(what: SetupChange): void {
   }
 }
 
-// Iterate: random battles, each with a note, logged to hand back later.
+// Random battles (and Iterate: random battles, each with a note, logged to hand back later).
+const randState = loadRandom();
 const iterState = loadIterate();
 const feedbackLog = loadFeedback();
+const enemyCosts = Object.values(ENEMIES).flatMap((e) => (e.cost ? [{ id: e.id, cost: e.cost }] : []));
 
-/** A new random setup; the other formation slots go on Auto so the party fights (yours keeps its mode). */
-function rollIterate(): void {
-  usePreset(iteratePreset(rosterIds, Object.keys(ENEMIES)));
+/** A new random battle by the options; the other formation slots go on Auto so the party fights (yours keeps its mode). */
+function rollRandom(): void {
+  const r = randomBattle(t, rosterIds, enemyCosts, randState.opts);
+  usePreset(r.setup);
+  randState.last = { budget: r.budget, cost: r.cost, surrounded: r.surrounded };
+  saveRandom(randState);
   for (let i = 1; i < 4; i++) control[i] = 'auto';
   saveControl(control);
 }
+
+/** Picking a fixed preset ends random battles (no more rerolls on offer). */
+function endRandom(): void {
+  if (!randState.on) return;
+  randState.on = false;
+  saveRandom(randState);
+}
+
+/** Everything set differently from its default, for the iterate form and log. */
+const changes = () => changedFromDefaults(opt, input.bindings, slotMode(0), loadMoveEdits());
 
 /** Picking another preset ends iterating (the log stays). */
 function endIterating(): void {
@@ -300,14 +347,17 @@ const iteratePanel = new IteratePanel(document.getElementById('iter')!, document
       feel: { ...feel },
       lab: { whiff: opt.whiff, freeChain: opt.freeChain, slow: opt.slow },
       moveEdits: loadMoveEdits(),
+      changed: changes(),
+      random: { ...randState.opts, budget: randState.last?.budget ?? null, cost: randState.last?.cost ?? null, surrounded: randState.last?.surrounded ?? false },
     };
   },
   retry: () => {
     game.reset();
     canvas.focus({ preventScroll: true });
   },
+  changes,
   next: () => {
-    rollIterate();
+    rollRandom();
     setupChanged('layout');
     setupPanel.render();
   },
@@ -338,6 +388,15 @@ const setupPanel = new SetupPanel(document.getElementById('setup')!, {
   enemies: menuContext.training.enemies,
   enemyDef: (id) => ENEMIES[id],
   presets: menuContext.training.presets,
+  random: {
+    get opts() {
+      return randState.opts;
+    },
+    get last() {
+      return randState.last;
+    },
+    changed: () => saveRandom(randState),
+  },
   saved: savedPresets,
   changed: (what) => {
     setupChanged(what);
@@ -420,7 +479,7 @@ function frame(now: number): void {
   if (game.phase === 'results') {
     if (iterState.on) {
       if (!iteratePanel.formOpen) iteratePanel.openForm(game.won === true, game.stats);
-    } else if (!results.open) results.show(game.won === true, game.stats);
+    } else if (!results.open) results.show(game.won === true, game.stats, randState.on);
   } else {
     if (results.open) results.hide();
     if (iteratePanel.formOpen) iteratePanel.closeForm();

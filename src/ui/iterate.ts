@@ -12,6 +12,8 @@ export interface IterateHooks {
   summary(): string;
   /** Everything about the current battle and lab state, for an entry. */
   snapshot(): Omit<FeedbackEntry, 'n' | 'at' | keyof ReturnType<typeof emptyDraft>>;
+  /** Every setting that differs from its default, one line each. */
+  changes(): string[];
   /** Rolls a new random setup and restarts the fight. */
   next(): void;
   /** The same battle again. */
@@ -108,6 +110,7 @@ export class IteratePanel {
     this.form.innerHTML = `<div class="bbox ibox" role="dialog" aria-label="How did that battle feel?">
 <h2>${esc(this.ending)}</h2>
 <p class="note">Battle ${this.h.log.length + 1} · ${esc(this.h.summary())}. Played on ${esc(this.played())}. Answer what you like; clicking an answer again clears it.</p>
+${this.changedLine()}
 <div class="iq"><span class="qlbl">Difficulty</span><div class="seg" role="group" aria-label="Difficulty, 1 to 10">${pick('difficulty', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], d.difficulty)}</div></div>
 ${QS.map((q) => `<div class="iq"><span class="qlbl">${QUESTIONS[q].label}</span><div class="seg" role="group" aria-label="${QUESTIONS[q].label}">${pick(q, QUESTIONS[q].answers, d.answers[q])}</div></div>`).join('')}
 <div class="inotes">
@@ -115,8 +118,16 @@ ${QS.map((q) => `<div class="iq"><span class="qlbl">${QUESTIONS[q].label}</span>
 <label>Felt bad<textarea data-f="bad" rows="2">${esc(d.bad)}</textarea></label>
 <label>Other notes<textarea data-f="notes" rows="2">${esc(d.notes)}</textarea></label>
 </div>
-<div class="row"><button data-i="save" class="primary">Save and next battle</button><button data-i="skip">Skip</button><button data-i="retry">Retry this battle</button><button data-i="stop">Stop iterating</button></div>
+<div class="row"><button data-i="save" class="primary">Save and next battle</button><button data-i="skip">Skip</button><button data-i="retry">Retry this battle</button><button data-i="savestop">Save and stop</button><button data-i="stop">Stop without saving</button></div>
 </div>`;
+  }
+
+  /** The settings changed from their defaults, as they'll be logged (they change how a battle plays). */
+  private changedLine(): string {
+    const c = this.h.changes();
+    return c.length
+      ? `<p class="note ichanged"><strong>Changed from defaults:</strong> ${c.map(esc).join('; ')}.</p>`
+      : '<p class="note ichanged">All settings at their defaults.</p>';
   }
 
   /** "desktop with the keyboard" for the battle that just ended, as it'll be logged. */
@@ -159,23 +170,25 @@ ${QS.map((q) => `<div class="iq"><span class="qlbl">${QUESTIONS[q].label}</span>
         this.h.setOn(true);
         break;
       case 'stop':
+        // Nothing logged; a draft stays for the next time.
+        this.status = draftUsed(state.draft)
+          ? "Stopped iterating. This battle wasn't logged; what you filled in is kept for next time."
+          : "Stopped iterating. This battle wasn't logged.";
         this.closeForm();
         this.h.setOn(false);
         break;
-      case 'save': {
-        // An empty form logs nothing: it's a skip.
-        if (draftUsed(state.draft)) {
-          const entry: FeedbackEntry = { n: (log[log.length - 1]?.n ?? 0) + 1, at: new Date().toISOString(), ...this.h.snapshot(), ...structuredClone(state.draft) };
-          log.push(entry);
-          if (!saveFeedback(log)) {
-            log.pop();
-            this.status = "Couldn't save: the browser's storage is full. Download the log, then clear it.";
-            this.render();
-            return;
-          }
-          this.status = `Saved battle ${entry.n}.`;
-        } else this.status = 'Nothing was filled in, so nothing was logged.';
-        this.toNext();
+      case 'save':
+      case 'savestop': {
+        const saved = this.logDraft();
+        if (saved === false) return;
+        const stop = el.dataset.i === 'savestop';
+        this.status = `${saved ? `Saved battle ${saved}.` : 'Nothing was filled in, so nothing was logged.'}${stop ? ' Stopped iterating.' : ''}`;
+        if (stop) {
+          state.draft = emptyDraft();
+          saveIterate(state);
+          this.closeForm();
+          this.h.setOn(false);
+        } else this.toNext();
         break;
       }
       case 'skip':
@@ -212,6 +225,22 @@ ${QS.map((q) => `<div class="iq"><span class="qlbl">${QUESTIONS[q].label}</span>
     }
     this.render();
     if (!this.formOpen) this.h.refocus();
+  }
+
+  /**
+   * Logs the form as an entry. Returns its number, 0 if nothing was filled in
+   * (nothing logged), or false if storage is full (the status says so).
+   */
+  private logDraft(): number | false {
+    const { state, log } = this.h;
+    if (!draftUsed(state.draft)) return 0;
+    const entry: FeedbackEntry = { n: (log[log.length - 1]?.n ?? 0) + 1, at: new Date().toISOString(), ...this.h.snapshot(), ...structuredClone(state.draft) };
+    log.push(entry);
+    if (saveFeedback(log)) return entry.n;
+    log.pop();
+    this.status = "Couldn't save: the browser's storage is full. Download the log, then clear it.";
+    this.render();
+    return false;
   }
 
   /** A fresh form and the next random battle. */

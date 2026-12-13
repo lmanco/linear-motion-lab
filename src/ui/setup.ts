@@ -3,6 +3,7 @@ import {
   type MoveSlot, type SavedPresets, type TrainingSetup,
 } from '../data/training';
 import type { CharacterDef } from '../data/defs';
+import { DIFFICULTY_LABEL, LOCK_LABEL, type RandomOptions } from '../data/random';
 import type { EnemyMode, Rules } from '../engine/types';
 
 /** What changed: who fights or where (restarts the fight), an enemy's behaviour (new controllers), or something that applies live. */
@@ -14,7 +15,9 @@ export interface SetupHooks {
   enemies: { id: string; name: string }[];
   /** An enemy type's data, for the moves it can repeat. */
   enemyDef(id: string): CharacterDef;
-  presets: { room(): void; battle(): void; iterate(): void };
+  presets: { room(): void; battle(): void; random(): void; iterate(): void; newRandom(): void };
+  /** Random battle options (saved by changed(); used at the next roll). */
+  random: { opts: RandomOptions; readonly last: { budget: number; cost: number; surrounded: boolean } | null; changed(): void };
   saved: SavedPresets;
   changed(what: SetupChange): void;
 }
@@ -53,7 +56,7 @@ export class SetupPanel {
       return `<div class="enemy"><span class="muted">${i + 1}</span>${sel('', enemies.map((x) => [x.id, x.name]), e.id, at('type'))}${sel('', ENEMY_MODES.map((m) => [m, ENEMY_MODE_LABEL[m]]), e.mode, at('mode'))}${repeat}<button${at('del')} aria-label="Remove enemy ${i + 1}">Remove</button></div>`;
     };
     this.root.innerHTML = `
-<div class="row"><span class="lbl">Presets</span><button id="sRoom">Training room</button><button id="sBattle">Battle</button><button id="sIterate">Iterate</button><button id="sSave">Save as preset</button></div>
+<div class="row"><span class="lbl">Presets</span><button id="sRoom">Training room</button><button id="sBattle">Battle</button><button id="sRandom">Random battle</button><button id="sIterate">Iterate</button><button id="sSave">Save as preset</button></div>
 ${this.h.saved
       .names()
       .map(
@@ -61,6 +64,7 @@ ${this.h.saved
           `<div class="row saved"><span class="name">${esc(n)}</span><button data-load="${i}">Load</button><button data-over="${i}">Save over</button><button data-del="${i}">Delete</button></div>`,
       )
       .join('')}
+${this.randomOptions()}
 <fieldset><legend>Party</legend><div class="opts">${roster
       .map((r) => {
         const slot = t.party.indexOf(r.id);
@@ -80,6 +84,23 @@ ${this.h.saved
     this.wire();
   }
 
+  /** The Random battle options (Random battle and Iterate roll by them). */
+  private randomOptions(): string {
+    const o = this.h.random.opts;
+    const sel = (k: string, opts: [string, string][], v: string, label: string) =>
+      `<select data-r="${k}" aria-label="${label}">${opts.map(([x, l]) => `<option value="${x}"${x === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const sizes: [string, string][] = [1, 2, 3, 4].map((n) => [String(n), String(n)]);
+    const last = this.h.random.last;
+    return `<fieldset><legend>Random battle</legend>
+<div class="row"><span class="lbl">Party</span>${sel('lock', Object.entries(LOCK_LABEL), o.lock, 'Party')}${
+      o.lock === 'party' ? '' : `<span class="muted">size</span>${sel('min', sizes, String(o.size[0]), 'Smallest party')}<span class="muted">to</span>${sel('max', sizes, String(o.size[1]), 'Largest party')}`
+    }</div>
+<div class="row"><span class="lbl">Difficulty</span>${sel('difficulty', Object.entries(DIFFICULTY_LABEL), o.difficulty, 'Difficulty')}<label><input type="checkbox" data-r="lockEnemies"${o.lockEnemies ? ' checked' : ''}>Keep the enemy group</label><label><input type="checkbox" data-r="surround"${o.surround ? ' checked' : ''}>Can start surrounded</label></div>
+<div class="row"><button id="sReroll">New random battle</button><span class="muted">Random battle and Iterate roll by these.${
+      last ? ` Last roll: budget ${last.budget}, enemies cost ${last.cost}${last.surrounded ? ', surrounded' : ''}.` : ''
+    }</span></div></fieldset>`;
+  }
+
   private wire(): void {
     const { t } = this.h;
     const $ = <T extends HTMLElement>(id: string) => this.root.querySelector<T>(`#${id}`)!;
@@ -95,6 +116,30 @@ ${this.h.saved
       this.h.presets.battle();
       done('layout');
     });
+    $('sRandom').addEventListener('click', () => {
+      this.h.presets.random();
+      done('layout');
+    });
+    $('sReroll').addEventListener('click', () => {
+      this.h.presets.newRandom();
+      done('layout');
+    });
+    // Random battle options: saved, used at the next roll.
+    const ro = this.h.random.opts;
+    for (const el of this.root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-r]'))
+      el.addEventListener('change', () => {
+        const v = el.value;
+        switch (el.dataset.r) {
+          case 'lock': ro.lock = v as RandomOptions['lock']; break;
+          case 'min': ro.size = [Number(v), Math.max(Number(v), ro.size[1])]; break;
+          case 'max': ro.size = [Math.min(Number(v), ro.size[0]), Number(v)]; break;
+          case 'difficulty': ro.difficulty = v as RandomOptions['difficulty']; break;
+          case 'lockEnemies': ro.lockEnemies = (el as HTMLInputElement).checked; break;
+          case 'surround': ro.surround = (el as HTMLInputElement).checked; break;
+        }
+        this.h.random.changed();
+        this.render();
+      });
     $('sIterate').addEventListener('click', () => {
       this.h.presets.iterate();
       done('layout');

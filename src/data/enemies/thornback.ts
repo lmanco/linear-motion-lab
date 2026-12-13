@@ -6,6 +6,8 @@ export const THORNBACK: EnemyDef = {
   id: 'thornback',
   name: 'Thornback',
   role: 'enemy',
+  /** Random battle cost: Skitter and Hexmoth are 1; ironstance makes it more. */
+  cost: 1.75,
   stats: { hp: 1400, tp: 0, atk: 110, def: 120, matk: 60, mdef: 90, agl: 70, luck: 80 },
   motion: { walk: 1.6, jumpVy: 0, jumpVx: 0, weight: 1.4 },
   tpOnHit: 0,

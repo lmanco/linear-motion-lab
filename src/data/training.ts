@@ -31,6 +31,8 @@ export interface EnemySetup {
   every: number;
   /** Repeat: walk into the move's reach first (otherwise it stays put and uses it from there). */
   walk: boolean;
+  /** Starts on the other side of the party (a random battle that starts surrounded). */
+  behind?: boolean;
 }
 
 /** Most enemies in one setup. */
@@ -39,29 +41,6 @@ export const MAX_ENEMIES = 8;
 export const REPEAT_EVERY = { min: 20, max: 240, step: 10, def: 60 };
 
 export const enemy = (id: string, mode: EnemyMode = 'ai'): EnemySetup => ({ id, mode, move: 'atk.n', every: REPEAT_EVERY.def, walk: false });
-
-/** Iterate: party size, and how many more enemies than party members (so the odds stay similar whatever the party). */
-export const ITERATE = { party: [1, 4], extraEnemies: [0, 2] } as const;
-
-/**
- * A random battle for the Iterate preset: a random party (1-4, in random
- * order, so who's in your slot changes too) against as many random enemies
- * plus 0-2 more, on their own AI, with the battle's rules on the wide stage.
- * Not the dummy.
- */
-export function iteratePreset(roster: string[], enemyIds: string[], rnd: () => number = Math.random): TrainingSetup {
-  const int = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
-  const pool = [...roster];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const party = pool.slice(0, Math.min(pool.length, int(ITERATE.party[0], ITERATE.party[1])));
-  const types = enemyIds.filter((id) => id !== 'dummy');
-  const count = Math.min(MAX_ENEMIES, party.length + int(ITERATE.extraEnemies[0], ITERATE.extraEnemies[1]));
-  const enemies = Array.from({ length: count }, () => enemy(types[int(0, types.length - 1)]));
-  return { party, enemies, stage: 'wide', rules: { ...BATTLE_RULES } };
-}
 
 export const ROOM_RULES: Rules = { regen: true, partyKo: false, enemyDamage: false, respawn: true, outcome: false };
 export const BATTLE_RULES: Rules = { regen: false, partyKo: true, enemyDamage: true, respawn: false, outcome: true };
@@ -84,19 +63,40 @@ export function battlePreset(party: string[], e: EncounterDef): TrainingSetup {
 /**
  * Starting spots. The room puts the first enemy 270 px from you; the wide
  * stage 600 px, the way an encounter does. Party members stand behind each
- * other, enemies one after another.
+ * other, enemies one after another. With enemies `behind`, the party starts
+ * mid-stage with a group SURROUND_GAP away on each side.
  */
-export function layout(t: TrainingSetup, partySpacing: number, stageR: number): { party: number[]; enemies: number[] } {
-  const px = t.stage === 'room' ? 330 : 300;
-  const ex = px + (t.stage === 'room' ? 270 : 600);
-  // Closer together when they wouldn't fit before the stage's edge.
-  const n = t.enemies.length;
-  const gap = n > 1 ? Math.min(ENEMY_SPACING, (stageR - 50 - ex) / (n - 1)) : 0;
+export function layout(t: TrainingSetup, partySpacing: number, stageR: number, stageL = 40): { party: number[]; enemies: number[] } {
+  const ahead = t.enemies.filter((e) => !e.behind).length;
+  const behind = t.enemies.length - ahead;
+  // A row of n from `from` toward `edge`, closer together when it wouldn't fit before the edge.
+  const row = (n: number, from: number, edge: number) => {
+    const gap = n > 1 ? Math.min(ENEMY_SPACING, Math.abs(edge - from) / (n - 1)) : 0;
+    const dir = edge >= from ? 1 : -1;
+    return (i: number) => from + dir * i * gap;
+  };
+  const back = (t.party.length - 1) * partySpacing;
+  let px: number;
+  let ex: number;
+  if (behind) {
+    px = Math.round((stageL + stageR + back) / 2);
+    ex = px + SURROUND_GAP;
+  } else {
+    px = t.stage === 'room' ? 330 : 300;
+    ex = px + (t.stage === 'room' ? 270 : 600);
+  }
+  const front = row(ahead, ex, stageR - 50);
+  const rear = row(behind, px - back - SURROUND_GAP, stageL + 50);
+  let a = 0;
+  let b = 0;
   return {
     party: t.party.map((_, i) => px - i * partySpacing),
-    enemies: t.enemies.map((_, i) => ex + i * gap),
+    enemies: t.enemies.map((e) => (e.behind ? rear(b++) : front(a++))),
   };
 }
+
+/** How far each enemy group starts from the party when it starts surrounded. */
+export const SURROUND_GAP = 380;
 
 export const ENEMY_SPACING = 140;
 
@@ -125,6 +125,7 @@ export function mergeSetup(saved: unknown, roster: string[], enemyIds: string[])
         if (typeof o.every === 'number' && Number.isFinite(o.every))
           x.every = Math.min(REPEAT_EVERY.max, Math.max(REPEAT_EVERY.min, Math.round(o.every)));
         if (typeof o.walk === 'boolean') x.walk = o.walk;
+        if (o.behind === true) x.behind = true;
         return x;
       })
       .filter((e): e is EnemySetup => !!e)

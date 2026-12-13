@@ -110,6 +110,8 @@ export class Battle {
       }),
     ];
     this.controlled = this.fighters[0];
+    // Enemies face the party, from whichever side they start.
+    for (const f of this.fighters) if (f.team === 'enemy') f.face = f.x < this.controlled.x ? 1 : -1;
     this.applyLoadout();
     for (const f of this.fighters) f.target = this.nearestOpponent(f)?.uid ?? null;
     this.controllers.clear();
@@ -136,9 +138,11 @@ export class Battle {
       // Start off to the sides and walk in.
       this.phase = 'intro';
       this.phaseT = INTRO_FRAMES;
+      // Enemies behind the party come in from their own side.
+      const lead = this.fighters[0].x;
       for (const f of this.fighters) {
         this.home.set(f.uid, f.x);
-        f.x += f.team === 'party' ? -INTRO_WALK : INTRO_WALK;
+        f.x += f.team === 'party' || f.x < lead ? -INTRO_WALK : INTRO_WALK;
       }
     }
   }

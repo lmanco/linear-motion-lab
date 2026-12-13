@@ -1066,7 +1066,7 @@ rather than from playing well or badly:
 - Entries 2-8 ran with run speed ×1 instead of the default ×2. The log has
   it, but nothing points it out.
 
-### M8. Iterate log: complete and comparable
+### M8. Iterate log: complete and comparable (done)
 
 - Stopping keeps what's filled in. Today Stop iterating logs nothing: the
   draft is kept and comes back the next time Iterate starts. The form gets
@@ -1085,7 +1085,12 @@ rather than from playing well or badly:
 Save and stop logs that battle, and Stop on the strip logs nothing and
 says so.
 
-### M9. Random battle and encounter budget
+Done: the form has Save and stop and Stop without saving; the entry's
+`changed` lists feel, combo and enemy settings, lab toggles, your control
+mode, move edits and rebound keys or pad buttons; `random` has the options,
+budget, cost and whether it started surrounded.
+
+### M9. Random battle and encounter budget (done)
 
 - Each enemy type gets a weight: Thornback, with ironstance, costs more
   than Skitter or Hexmoth. Each party size gets a budget. The generator
@@ -1108,6 +1113,14 @@ says so.
 **Check:** over 200 simulated rolls per budget, all-auto win rates stay
 within their bands. A locked party survives rerolls. Iterate entries carry
 the options.
+
+Done: enemy costs Skitter 1, Hexmoth 1, Thornback 1.75 (heavy: at most half
+the party size of them). Budget per party member: low 1.2, normal 1.55,
+high 1.95, ±15%. All-auto win rates over 80 simulated rolls each on default
+settings: 95%, 76%, 39%. Surrounded starts put about a third of the group on
+the other side, the party mid-stage, 380 px from each group; a battle can
+start surrounded half the time with the option on. Results offer New random
+battle (left / right picks, attack uses).
 
 ### M10. Moving through a crowd (feel)
 

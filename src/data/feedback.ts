@@ -1,3 +1,4 @@
+import type { RandomOptions } from './random';
 import type { Feel } from '../engine/feel';
 import type { ControlMode, LabOptions, Rules } from '../engine/types';
 import type { EnemySetup, TrainingSetup } from './training';
@@ -68,6 +69,10 @@ export interface FeedbackEntry extends FeedbackDraft {
   lab: Pick<LabOptions, 'whiff' | 'freeChain' | 'slow'>;
   /** Move table values changed from the defaults, by move id. */
   moveEdits: Record<string, Record<string, number>>;
+  /** Every setting that differs from its default, one line each ("Run speed: ×1 (default ×2)"). */
+  changed: string[];
+  /** The random battle's options, its budget and what its enemies cost (null for a setup that wasn't rolled). */
+  random: RandomOptions & { budget: number | null; cost: number | null; surrounded: boolean };
 }
 
 /** What a battle was played on and with. */

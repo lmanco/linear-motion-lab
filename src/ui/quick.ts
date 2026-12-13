@@ -5,7 +5,7 @@ export interface QuickHooks {
   t: TrainingSetup;
   roster: { id: string; name: string }[];
   enemies: { id: string; name: string }[];
-  presets: { room(): void; battle(): void; iterate(): void };
+  presets: { room(): void; battle(): void; random(): void; iterate(): void; newRandom(): void };
   /** Saves and applies the change (main redraws the other setup views). */
   changed(what: SetupChange): void;
 }
@@ -31,7 +31,7 @@ export class QuickBar {
     const count = (id: string) => t.enemies.filter((e) => e.id === id).length;
     const full = t.enemies.length >= MAX_ENEMIES;
     this.root.innerHTML = `
-<div class="qgroup" role="group" aria-label="Presets"><span class="qlbl">Preset</span><button data-q="room">Training</button><button data-q="battle">Battle</button><button data-q="iterate" title="A random battle, with a feedback form under the arena">Iterate</button></div>
+<div class="qgroup" role="group" aria-label="Presets"><span class="qlbl">Preset</span><button data-q="room">Training</button><button data-q="battle">Battle</button><button data-q="random" title="A random party and enemies, by the Random battle options on the Training card">Random battle</button><button data-q="iterate" title="Random battles with a feedback form when each ends">Iterate</button></div>
 <div class="qgroup" role="group" aria-label="Party"><span class="qlbl">Party</span>${roster
       .map((r) => {
         const on = t.party.includes(r.id);
@@ -55,6 +55,7 @@ export class QuickBar {
     const d = el.dataset;
     if (d.q === 'room') this.h.presets.room();
     else if (d.q === 'battle') this.h.presets.battle();
+    else if (d.q === 'random') this.h.presets.random();
     else if (d.q === 'iterate') this.h.presets.iterate();
     else if (d.party) setInParty(t, d.party, !t.party.includes(d.party));
     else if (d.more) {
