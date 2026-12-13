@@ -233,6 +233,7 @@ const menuContext = {
       changed: () => {
         saveRandom(randState);
         setupPanel.render();
+        quickBar.render();
       },
     },
     saved: savedPresets,
@@ -375,6 +376,15 @@ const quickBar = new QuickBar(document.getElementById('quick')!, {
   roster: roster.map((s) => ({ id: s.char, name: s.name })),
   enemies: menuContext.training.enemies,
   presets: menuContext.training.presets,
+  random: {
+    get opts() {
+      return randState.opts;
+    },
+    changed: () => {
+      saveRandom(randState);
+      setupPanel.render();
+    },
+  },
   changed: (what) => {
     setupChanged(what);
     setupPanel.render();
@@ -395,7 +405,10 @@ const setupPanel = new SetupPanel(document.getElementById('setup')!, {
     get last() {
       return randState.last;
     },
-    changed: () => saveRandom(randState),
+    changed: () => {
+      saveRandom(randState);
+      quickBar.render();
+    },
   },
   saved: savedPresets,
   changed: (what) => {
