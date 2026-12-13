@@ -72,6 +72,8 @@ export interface LabOptions {
   enemyHp: boolean;
   /** A bar over a caster's head filling up to the spell's release. */
   castBar: boolean;
+  /** Party members running pass through enemies (on by default). */
+  runThrough: boolean;
 }
 
 /** What an enemy does: its own AI, stand still, always guard, attack without guarding or holding back, or repeat one move. */

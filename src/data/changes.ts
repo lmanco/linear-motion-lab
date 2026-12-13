@@ -2,14 +2,16 @@ import { DEFAULT_FEEL, feel, FEEL_LABEL, feelText, type Feel } from '../engine/f
 import { BUTTONS, defaultBindings, type Bindings } from '../engine/input';
 import type { ControlMode, LabOptions } from '../engine/types';
 
-const OPT_LABEL: Partial<Record<keyof LabOptions, string>> = {
-  box: 'Show hitboxes',
-  slow: 'Half speed',
-  enemyHp: 'Enemy HP bars',
-  castBar: 'Cast bars',
-  whiff: 'Cancel on whiff',
-  freeChain: 'Free arte chaining',
-};
+/** Lab toggles and their defaults (mute isn't a setting that changes play). */
+const OPTS: [keyof LabOptions, string, boolean][] = [
+  ['box', 'Show hitboxes', false],
+  ['slow', 'Half speed', false],
+  ['enemyHp', 'Enemy HP bars', false],
+  ['castBar', 'Cast bars', false],
+  ['whiff', 'Cancel on whiff', false],
+  ['freeChain', 'Free arte chaining', false],
+  ['runThrough', 'Run through enemies', true],
+];
 const MODE: Record<ControlMode, string> = { manual: 'Manual', semi: 'Semi-auto', auto: 'Auto' };
 
 /**
@@ -23,7 +25,7 @@ export function changedFromDefaults(opt: LabOptions, bindings: Bindings, yourMod
   const out: string[] = [];
   for (const k of Object.keys(DEFAULT_FEEL) as (keyof Feel)[])
     if (feel[k] !== DEFAULT_FEEL[k]) out.push(`${FEEL_LABEL[k]}: ${feelText(k, feel[k])} (default ${feelText(k, DEFAULT_FEEL[k])})`);
-  for (const [k, label] of Object.entries(OPT_LABEL) as [keyof LabOptions, string][]) if (opt[k]) out.push(`${label}: on`);
+  for (const [k, label, def] of OPTS) if (opt[k] !== def) out.push(`${label}: ${opt[k] ? 'on' : 'off'}`);
   if (yourMode !== 'semi') out.push(`Your control mode: ${MODE[yourMode]} (default Semi-auto)`);
   const moves = Object.entries(moveEdits).filter(([, v]) => v && Object.keys(v).length);
   if (moves.length)

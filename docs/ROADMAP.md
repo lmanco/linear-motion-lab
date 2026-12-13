@@ -1122,20 +1122,25 @@ the other side, the party mid-stage, 380 px from each group; a battle can
 start surrounded half the time with the option on. Results offer New random
 battle (left / right picks, attack uses).
 
-### M10. Moving through a crowd (feel)
+### M10. Moving through a crowd (feel) (done)
 
 - Running passes through enemies, as in free-run Tales battles. Bodies
   don't block while running, and hits still land. It's a lab toggle, on by
   default, until it's settled. Walking still pushes.
-- Fewer attacks from behind at once: enemies on the far side of you hold
-  back more while one in front is attacking. This is a cap in data, so being
-  caught between enemies is a problem to get out of, not a loss.
+- Getting caught between enemies stays as it is: it's part of the
+  difficulty (decided 2026-12-13). Running through is the way out.
 - Starting positions don't put you between enemies unless "start
-  surrounded" is on.
+  surrounded" is on (done in M9).
 
 **Check:** caught between two Thornbacks, running gets you out in under a
-second. In simulated random battles, time spent between two enemies goes
-down, and the win-rate spread per budget narrows.
+second.
+
+Done: `Battle.separate` skips a party member running on the ground
+(`opt.runThrough`, "Run through enemies" in Lab settings, on by default)
+and keeps skipping (`Fighter.passing`) until it's clear of every enemy, so
+stopping on top of one doesn't snap it back. Between two Thornbacks 60 px
+away, running clears the far one in 15 frames whether they stand or attack
+(off: still pinned after 5 s, pushing it to the wall).
 
 ### M11. Balance from the feedback (after M10's feel)
 

@@ -35,7 +35,7 @@ import { mainPage } from './ui/menuPages';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 loadFeel();
-const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false, castBar: false };
+const opt: LabOptions = { box: false, slow: false, whiff: false, freeChain: false, mute: loadMute(), enemyHp: false, castBar: false, runThrough: true };
 const input = new Input(loadBindings());
 const sfx = new Sfx(() => opt.mute);
 // Control mode per formation slot: whoever stands in it gets it. Defaults:

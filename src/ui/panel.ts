@@ -43,6 +43,7 @@ export class Panel {
     bind('oSlow', 'slow');
     bind('oEnemyHp', 'enemyHp');
     bind('oCast', 'castBar');
+    bind('oRunThrough', 'runThrough');
     bind('oWhiff', 'whiff');
     bind('oChain', 'freeChain');
     const mute = $<HTMLInputElement>('oMute');
@@ -201,7 +202,7 @@ export class Panel {
   syncOptions(): void {
     this.renderFeel();
     const o = this.g.opt;
-    for (const [id, k] of [['oBox', 'box'], ['oSlow', 'slow'], ['oEnemyHp', 'enemyHp'], ['oCast', 'castBar'], ['oWhiff', 'whiff'], ['oChain', 'freeChain']] as const)
+    for (const [id, k] of [['oBox', 'box'], ['oSlow', 'slow'], ['oEnemyHp', 'enemyHp'], ['oCast', 'castBar'], ['oRunThrough', 'runThrough'], ['oWhiff', 'whiff'], ['oChain', 'freeChain']] as const)
       $<HTMLInputElement>(id).checked = o[k];
     this.setMute(o.mute);
   }

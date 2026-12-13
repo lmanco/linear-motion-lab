@@ -472,6 +472,7 @@ function labPage(c: MenuContext): MenuPage {
     ['slow', 'Half speed'],
     ['enemyHp', 'Enemy HP bars'],
     ['castBar', 'Cast bars'],
+    ['runThrough', 'Run through enemies'],
     ['whiff', 'Cancel on whiff'],
     ['freeChain', 'Free arte chaining'],
     ['mute', 'Mute'],

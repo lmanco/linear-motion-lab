@@ -489,6 +489,9 @@ export class Battle {
    * Keeps grounded opponents from overlapping and everyone inside the stage.
    * The enemy moves half the overlap and the party member is placed at the
    * full gap, as in the original one-on-one lab. Allies pass through each other.
+   * With "run through enemies" on, a party member running on the ground
+   * passes through enemies, and keeps passing (even once it stops) until it's
+   * clear of all of them, so it doesn't snap back to the side it came from.
    */
   private separate(): void {
     const clamp = (f: Fighter) => {
@@ -503,6 +506,15 @@ export class Battle {
         clamp(p);
         continue;
       }
+      const overlapping = (e: Fighter) => e.team === 'enemy' && !p.air && !e.air && e.st !== 'down' && alive(e) && Math.abs(e.x - p.x) < BODY_GAP;
+      const running = p.st === 'free' && !p.air && p.intent.run && p.intent.h !== 0;
+      if (this.opt.runThrough && (running || p.passing)) {
+        p.passing = this.fighters.some(overlapping);
+        if (p.passing) {
+          clamp(p);
+          continue;
+        }
+      } else p.passing = false;
       for (const e of this.fighters) {
         if (e.team !== 'enemy' || p.air || e.air || e.st === 'down' || !alive(e)) continue;
         const dx = e.x - p.x;
