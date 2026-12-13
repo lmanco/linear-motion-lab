@@ -21,6 +21,8 @@ export interface Projectile {
   y: number;
   vx: number;
   vy: number;
+  /** Gravity per frame (a lob); 0 flies straight. */
+  g: number;
   kind: 'wave' | 'arrow' | 'orb';
   /** Passes through; uids it already hit. */
   pierce: boolean;

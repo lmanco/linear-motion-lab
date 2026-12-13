@@ -798,7 +798,9 @@ AI (`control/ai/party.ts`, tunables in `PARTY_AI`): follows the leader's
 target, closes to its base reach, chains 2–4 base hits, cancels into an arte
 (85 %) and the arcane (50 %) when it has the TP, rests 20–45 frames, guards
 15 % of attacks it sees. Switch is Tab / L1; the one you leave gets party AI
-at once, and when your character is KO'd control moves on by itself. In
+at once, and when your character is KO'd control moves on by itself (no
+longer, since 2026-12-13: a KO'd character stays yours until you switch from
+the menu). In
 training, switch changes who you train with (saved). HUD: a panel per party
 member along the bottom (name, Manual / Semi / AI, HP, TP, outline on the one
 you control, greyed when KO'd); the old top-left bars are gone. The move table
@@ -1142,7 +1144,7 @@ stopping on top of one doesn't snap it back. Between two Thornbacks 60 px
 away, running clears the far one in 15 frames whether they stand or attack
 (off: still pinned after 5 s, pushing it to the wall).
 
-### M11. Balance from the feedback (after M10's feel)
+### M11. Balance from the feedback (after M10's feel) (done)
 
 - **Juggles:** a limit on air combos. Each extra air hit adds gravity or
   shortens the hitstun, and the target falls out after a set amount. Air
@@ -1164,6 +1166,30 @@ away, running clears the far one in 15 frames whether they stand or attack
 **Check:** an Iterate batch of at least 10 battles at normal budget
 averages difficulty 4 to 6, with a narrower spread than this batch. No
 infinite juggle is found in Repeat tests against each enemy type.
+
+Done (the Iterate batch check waits for your next batch):
+- Juggle time limit (`feel.airTime`, 150 frames; a combo rule in the lab):
+  past it, each hit lifts less, fading over 45 frames. A scripted brawler
+  looping Rising Knee kept a Hexmoth up 540 frames and counting; now 217.
+  Ordinary juggles (up to 167 frames in the tests) are unchanged.
+- Thornback: it beat every party member one-on-one even with ironstance off
+  (lost 0 of 24), while a Skitter or Hexmoth cost them 1-44% HP. Now HP
+  1400 → 900, damage ×0.65 (Thorn Smash 110 → 72, Smash II 90 → 59, Root
+  Heave 90 → 59, Stomp 85 → 55, Charge 80 → 52), iron pools halved (150 → 75,
+  60 → 30, 160 → 80, 120 → 60, 120 → 60), guard chance 0.45 → 0.25,
+  retaliate 0.6 → 0.35. One-on-one it costs the swordsman, brawler and
+  archer 77/73/48% HP, like two Skitters or Hexmoths (57-81%); cost 2.
+- Wren: out of TP in 10-24 s against 36-46 for the swordsman. TP per base hit
+  1 → 2; Arc Volley, Piercing Arrow and Backflip Shot 12 → 10 TP. Rising Shot
+  became Arc Shot: a lob (`ProjDef.arc` 0.5, up at 8, startup 7 → 8) that
+  lands on the target from 60 to 550 px in about 32 frames.
+- Hit impact: enemy HP ×2 → ×1.5 and damage ×1.3 → ×1.4. Random battle
+  budgets per member to 1.5 / 2 / 2.8; all-auto wins 95% / 79% / 38%, about
+  20 s a fight, with Thornback groups no harder than others.
+- Healing: casting Mending Light yourself heals the lowest ally anywhere on
+  the stage; an auto mage heals you unasked and casts an ordered heal within
+  37 frames. No change needed.
+- Not yet: baking the multipliers into the data, after more play.
 
 ### M12. Local co-op
 

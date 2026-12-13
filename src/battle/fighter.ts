@@ -70,6 +70,8 @@ export interface Fighter extends Body {
   /** Most HP: the character's, times the enemy HP setting for enemies (when it was made). */
   maxHp: number;
   /** Frame it last got out of hitstun or knockdown (combo memory, post-combo pause). */
+  /** Frame a juggle on it started (its last hit on the ground), for the juggle time limit. */
+  airSince: number;
   /** Running through enemies: bodies don't push it until it's clear of every one (see Battle.separate). */
   passing: boolean;
   freeAt: number;
@@ -108,6 +110,6 @@ export function createFighter(uid: number, char: CharacterDef | EnemyDef, team: 
     st: 'free', mv: null, mf: 0, conf: false, mid: 0, hitLog: new Map(), juggle: 0, t: 0, inv: 0,
     buffer: null, intent: idleIntent(), target: null,
     slots: namespaceSlots(char),
-    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [], spot: -1, freeAt: -1e9, hitBy: -1, passing: false,
+    stop: 0, clock: 0, iron: 0, dying: false, hurtBy: [], hop: null, buffs: [], spot: -1, freeAt: -1e9, hitBy: -1, passing: false, airSince: 0,
   };
 }

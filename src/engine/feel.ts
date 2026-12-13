@@ -32,6 +32,11 @@ export interface Feel {
   wakeInv: number;
   /** Post-combo pause: for this many frames after hitstun or knockdown, enemies guard what they see coming with no reaction delay. */
   pause: number;
+  /**
+   * Juggle time limit: frames a juggled fighter can be kept up. After that,
+   * hits lift it less and less (over JUGGLE_FADE frames) until it falls out.
+   */
+  airTime: number;
   /** Enemy HP (from the next fight on). */
   enemyHp: number;
   /** Damage enemies deal. */
@@ -41,16 +46,16 @@ export interface Feel {
 }
 
 /** The combo and guard rules (the rest are multipliers); the lab lists them in their own section. */
-export const COMBO_RULES: readonly (keyof Feel)[] = ['guardDmg', 'wallPush', 'comboMemory', 'wakeInv', 'pause'];
+export const COMBO_RULES: readonly (keyof Feel)[] = ['guardDmg', 'wallPush', 'comboMemory', 'wakeInv', 'pause', 'airTime'];
 /** How tough enemies are; the lab lists them in their own section. */
 export const ENEMY_SETTINGS: readonly (keyof Feel)[] = ['enemyHp', 'enemyDmg', 'enemyPace'];
 
 export const DEFAULT_FEEL: Readonly<Feel> = {
   pose: 1, speed: 1, knock: 1, launch: 1, gravity: 1, walk: 1, run: 2, cast: 1,
-  guardDmg: 0.25, wallPush: 1, comboMemory: 20, wakeInv: 20, pause: 15,
-  // Tougher than the data by default: an all-auto party wins a bit over half of
-  // random Iterate battles, in about 35 s (it was 5 in 6, in 23 s, and too easy played).
-  enemyHp: 2, enemyDmg: 1.3, enemyPace: 1.3,
+  guardDmg: 0.25, wallPush: 1, comboMemory: 20, wakeInv: 20, pause: 15, airTime: 150,
+  // Tougher than the data by default. HP ×2 made each hit count for too little
+  // ("too light" in play), so some of it moved into damage: HP ×1.5, damage ×1.4.
+  enemyHp: 1.5, enemyDmg: 1.4, enemyPace: 1.3,
 };
 
 /** Each setting's range and step, for the lab controls. */
@@ -68,6 +73,7 @@ export const FEEL_RANGE: Record<keyof Feel, { min: number; max: number; step: nu
   comboMemory: { min: 0, max: 60, step: 5 },
   wakeInv: { min: 0, max: 60, step: 5 },
   pause: { min: 0, max: 40, step: 5 },
+  airTime: { min: 0, max: 300, step: 15 },
   enemyHp: { min: 0.5, max: 5, step: 0.25 },
   enemyDmg: { min: 0.5, max: 3, step: 0.1 },
   enemyPace: { min: 0.5, max: 3, step: 0.1 },
@@ -87,6 +93,7 @@ export const FEEL_LABEL: Record<keyof Feel, string> = {
   comboMemory: 'Combo memory',
   wakeInv: 'Wake-up invulnerability',
   pause: 'Post-combo pause',
+  airTime: 'Juggle time limit',
   enemyHp: 'Enemy HP',
   enemyDmg: 'Enemy damage',
   enemyPace: 'Enemy pace',
@@ -107,6 +114,6 @@ export const feelText = (k: keyof Feel, v: number): string => {
   if (k === 'pose') return v <= 1 ? 'Every frame' : `Held ${v} frames`;
   if (k === 'guardDmg') return v === 0 ? 'None' : `${Math.round(v * 100)}%`;
   if (COMBO_RULES.includes(k) && v === 0) return 'Off';
-  if (k === 'comboMemory' || k === 'wakeInv' || k === 'pause') return `${v} frames`;
+  if (k === 'comboMemory' || k === 'wakeInv' || k === 'pause' || k === 'airTime') return `${v} frames`;
   return `×${v.toFixed(2).replace(/0$/, '')}`;
 };

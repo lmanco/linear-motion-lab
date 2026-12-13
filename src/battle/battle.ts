@@ -312,7 +312,7 @@ export class Battle {
 
   /**
    * Switches control to \`to\` (from the menu), or to the next living member
-   * (when the one you control is KO'd). They trade places in the formation,
+   * if none is given. They trade places in the formation,
    * so the one you control stays in the first slot: in the HUD, on a retry,
    * and for the slot's control mode.
    */
@@ -465,6 +465,7 @@ export class Battle {
       const q = this.projectiles[i];
       q.x += q.vx;
       q.y += q.vy;
+      q.vy += q.g;
       q.life--;
       if (!q.hit) {
         for (const d of this.fighters) {

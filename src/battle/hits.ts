@@ -2,7 +2,7 @@ import { phaseOf, type Move } from '../data/moves';
 import { CAST_BREAK } from '../engine/constants';
 import { feel } from '../engine/feel';
 import {
-  AGGRO_WINDOW, BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, HITSTUN_DECAY, KNOCKDOWN_FRAMES, TP_ON_KILL,
+  AGGRO_WINDOW, BLOCK_PUSH, BLOCKSTUN_FRACTION, COUNTER_STUN, HITSTUN_DECAY, JUGGLE_FADE, KNOCKDOWN_FRAMES, TP_ON_KILL,
 } from '../engine/constants';
 import type { EnemyDef } from '../data/defs';
 import type { Battle } from './battle';
@@ -125,11 +125,16 @@ export function strike(
   const kx = (fin ? fin[0] : m.kx) * feel.knock;
   const ky = (fin ? fin[1] : m.ky) * (m.ky < 0 || (fin && fin[1] < 0) ? feel.launch : 1);
   def.vx = dir * kx;
+  // Juggle time limit: kept up past it, hits lift it less and less until it falls out.
+  const upFor = b.frame - def.airSince;
+  const lift = !def.air || !feel.airTime ? 1 : Math.max(0, Math.min(1, 1 - (upFor - feel.airTime) / JUGGLE_FADE));
+  if (!def.air) def.airSince = b.frame;
   if (ky < 0) {
-    def.vy = ky;
+    if (!def.air) def.vy = ky;
+    else if (lift > 0) def.vy = Math.min(def.vy, ky * lift);
     def.air = true;
-  } else if (def.air) {
-    def.vy = Math.min(def.vy, -3.2);
+  } else if (def.air && lift > 0) {
+    def.vy = Math.min(def.vy, -3.2 * lift);
   }
   // Enemies turn to face whoever hit them; party members keep the facing you gave them.
   if (def.team === 'enemy') def.face = dir > 0 ? -1 : 1;
@@ -162,11 +167,9 @@ function defeat(b: Battle, def: Fighter): void {
     def.vy = Math.min(def.vy, -6);
   }
   b.retarget(def);
-  if (def.team === 'party') {
-    // Your character is down: control moves to the next one standing.
-    if (def === b.controlled) b.switchTo();
-    return;
-  }
+  // Your character KO'd stays yours (lying down) until you switch from the
+  // menu; the party AI fights on.
+  if (def.team === 'party') return;
   for (const p of b.fighters)
     if (p.team === 'party' && alive(p)) p.tp = Math.min(p.char.stats.tp, p.tp + TP_ON_KILL);
 }

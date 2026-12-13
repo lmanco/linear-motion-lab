@@ -16,6 +16,11 @@ export const GRAVITY = 0.65;
 export const JUGGLE_GRAVITY = 0.5;
 export const JUGGLE_GRAVITY_PER_HIT = 0.012;
 export const JUGGLE_GRAVITY_MAX = 0.35;
+/** Past the juggle time limit (feel.airTime), hits' lift fades to nothing over this many frames. */
+export const JUGGLE_FADE = 45;
+/** A lob (ProjDef.arc) with no target lands this far ahead; its forward speed is at least this. */
+export const ARC_DEFAULT_DIST = 260;
+export const ARC_MIN_SPEED = 0.5;
 export const GROUND_FRICTION = 0.82;
 
 /** Share of the way air velocity moves toward the held direction each frame. 0: jumps are committed arcs. */

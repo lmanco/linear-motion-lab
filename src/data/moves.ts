@@ -119,6 +119,12 @@ export interface ProjDef {
   gap?: number;
   /** Falls on the target's area from above instead, spread across this many pixels. */
   rain?: number;
+  /**
+   * A lob: gravity per frame on the shot. It leaves at `vy` (negative) and
+   * its forward speed is set so it comes down on the target (at most `speed`;
+   * 260 px ahead with no target).
+   */
+  arc?: number;
   /** Render hint (default 'arrow'; a plain speed is a 'wave'; 'orb' for spells). */
   kind?: 'wave' | 'arrow' | 'orb';
 }

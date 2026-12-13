@@ -228,21 +228,33 @@ export function savePresets(p: SavedPreset[]): void {
 const FEEL_KEY = 'lml-feel';
 
 /** Loads saved feel settings into the live object (anything missing or out of range falls back). */
+/**
+ * Defaults that have since changed. Saves before only-changes saving (no
+ * `v`) kept every value, so one of these there means "never moved": it's
+ * dropped and the current default applies.
+ */
+const PAST_FEEL_DEFAULTS: Partial<Record<keyof Feel, number[]>> = { enemyHp: [2], enemyDmg: [1.3] };
+const FEEL_VERSION = 2;
+
 export function loadFeel(): void {
   try {
     const saved = JSON.parse(localStorage.getItem(FEEL_KEY) ?? '{}') as Record<string, unknown>;
+    const old = saved.v !== FEEL_VERSION;
     for (const k of Object.keys(DEFAULT_FEEL) as (keyof Feel)[]) {
       const v = Number(saved[k]);
-      feel[k] = Number.isFinite(v) && saved[k] !== undefined ? clampFeel(k, v) : DEFAULT_FEEL[k];
+      const unmoved = old && PAST_FEEL_DEFAULTS[k]?.includes(v);
+      feel[k] = Number.isFinite(v) && saved[k] !== undefined && !unmoved ? clampFeel(k, v) : DEFAULT_FEEL[k];
     }
   } catch {
     /* defaults */
   }
 }
 
+/** Saves only the settings that differ from their defaults, so a changed default reaches anyone who never moved it. */
 export function saveFeel(): void {
   try {
-    localStorage.setItem(FEEL_KEY, JSON.stringify(feel));
+    const moved = Object.fromEntries((Object.keys(DEFAULT_FEEL) as (keyof Feel)[]).filter((k) => feel[k] !== DEFAULT_FEEL[k]).map((k) => [k, feel[k]]));
+    localStorage.setItem(FEEL_KEY, JSON.stringify({ v: FEEL_VERSION, ...moved }));
   } catch {
     /* ignore */
   }

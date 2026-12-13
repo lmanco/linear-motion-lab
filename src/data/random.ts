@@ -30,8 +30,9 @@ export const DEFAULT_RANDOM: RandomOptions = { lock: 'none', lockEnemies: false,
  * simulated all-auto battles: see ROADMAP M9.
  */
 export const BUDGET = {
-  // All-auto win rates over 80 simulated rolls each, default settings: 95%, 76%, 39%.
-  per: { low: 1.2, normal: 1.55, high: 1.95 } as Record<Difficulty, number>,
+  // All-auto win rates over 80 simulated rolls each, default settings: 95%, 79%, 38%
+  // (after M11's lighter Thornback and enemy HP ×1.5 / damage ×1.4).
+  per: { low: 1.5, normal: 2, high: 2.8 } as Record<Difficulty, number>,
   spread: 0.15,
   heavy: 1.5,
   heavyShare: 0.5,

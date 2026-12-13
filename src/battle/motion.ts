@@ -2,7 +2,7 @@ import { leadOf, phaseOf, PROJ_RANGE, projOf, type Move } from '../data/moves';
 import { release } from './effects';
 import { feel } from '../engine/feel';
 import {
-  AIR_STEER, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
+  AIR_STEER, ARC_DEFAULT_DIST, ARC_MIN_SPEED, GRAVITY, GROUND_FRICTION, GROUND_Y, JUGGLE_GRAVITY, JUGGLE_GRAVITY_MAX,
   JUGGLE_GRAVITY_PER_HIT, KNOCKDOWN_FRAMES, KO_FADE, RAIN_DRIFT, RAIN_HEIGHT, STAGE_MARGIN, TRAINING_HP_REGEN, WALL_PUSH_REACH,
 } from '../engine/constants';
 import { hitbox, hurtbox, overlaps } from '../engine/geometry';
@@ -208,7 +208,7 @@ function fireShots(b: Battle, f: Fighter, m: Move): void {
   const gap = p.gap ?? 6;
   const count = p.count ?? 1;
   if (k < 0 || k % gap !== 0 || k / gap >= count || f.mf > leadOf(m) + m.a) return;
-  const base = { move: m, hit: false, owner: f.uid, team: f.team, mid: f.mid, kind: p.kind ?? 'arrow', pierce: !!p.pierce, struck: [] };
+  const base = { move: m, hit: false, owner: f.uid, team: f.team, mid: f.mid, kind: p.kind ?? 'arrow', pierce: !!p.pierce, struck: [], g: 0 };
   if (p.rain) {
     // Rain on the target's area (or ahead), from above, spread evenly with a little jitter.
     const t = b.targetOf(f);
@@ -217,5 +217,19 @@ function fireShots(b: Battle, f: Fighter, m: Move): void {
     b.projectiles.push({ ...base, x: x - f.face * RAIN_DRIFT * RAIN_HEIGHT / p.speed, y: GROUND_Y - RAIN_HEIGHT, vx: f.face * RAIN_DRIFT, vy: p.speed, life: p.range ?? PROJ_RANGE });
     return;
   }
-  b.projectiles.push({ ...base, x: f.x + f.face * 34, y: f.y - (p.h ?? 60), vx: p.speed * f.face, vy: p.vy ?? 0, life: p.range ?? PROJ_RANGE });
+  const x = f.x + f.face * 34;
+  const y = f.y - (p.h ?? 60);
+  if (p.arc) {
+    // A lob that comes down on the target's middle: time to fall there from the launch, then the speed to cover the distance.
+    const t = b.targetOf(f);
+    const dist = t ? Math.abs(t.x - x) : ARC_DEFAULT_DIST;
+    const aimY = t ? t.y - t.char.body.h / 2 : GROUND_Y - 40;
+    const vy = p.vy ?? -8;
+    const drop = aimY - y;
+    const time = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * p.arc * drop))) / p.arc;
+    const vx = Math.max(ARC_MIN_SPEED, Math.min(p.speed, dist / time));
+    b.projectiles.push({ ...base, x, y, vx: vx * f.face, vy, g: p.arc, life: p.range ?? PROJ_RANGE });
+    return;
+  }
+  b.projectiles.push({ ...base, x, y, vx: p.speed * f.face, vy: p.vy ?? 0, life: p.range ?? PROJ_RANGE });
 }
