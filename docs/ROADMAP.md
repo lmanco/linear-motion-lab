@@ -733,7 +733,7 @@ across targets; training mode unchanged.
 **Shipped:** as above. The mode select is two links (`#training`, `#battle`)
 that reload the page. Cycle target is Space / R1 (not A). Enemies rest after
 each attack (`Behaviour.rest`). Party HP only clamps at 0 until KO and defeat
-land (M4, M10). Small known difference in training: a projectile hit no longer
+land (M4, M15). Small known difference in training: a projectile hit no longer
 freezes its shooter.
 
 **Added after play-testing:** enemies couldn't get a hit in during your
@@ -1048,24 +1048,139 @@ TP and range compared across the characters, as a lab readout.
   band. Simulated: mage quick turns 429 → 3, archer 70 → 2; casts about the
   same. Cast bars are a lab toggle, off by default.
 
-### M8. Party AI strategies
+### From Iterate feedback (2026-12-12)
 
-- Aggressive / defensive / support from 3.7, set from the lab panel until M9.
+Eight logged battles. Six were on the tougher enemy defaults, rated 1, 9,
+3, 6, 10 and 9. The level is closer, but the spread comes from the setup
+rather than from playing well or badly:
+- 5 enemies against 3 was "too many enemies... setups like this probably
+  aren't realistic". Getting caught between enemies with no way out
+  "makes a HUGE difference", and "you need to be able to sprint PAST
+  enemies".
+- Thornbacks' ironstance decides more than the rest of the group.
+- A Hexmoth could be juggled by the brawler indefinitely.
+- Wren ran out of TP very fast, and her up attack should arc.
+- In a loss with the mage under control, the party "needed more healing".
+  Party AI heals only when it runs the healer.
+- Hit impact was "too light" twice in the bigger fights.
+- Entries 2-8 ran with run speed ×1 instead of the default ×2. The log has
+  it, but nothing points it out.
+
+### M8. Iterate log: complete and comparable
+
+- Stopping keeps what's filled in. Today Stop iterating logs nothing: the
+  draft is kept and comes back the next time Iterate starts. The form gets
+  **Save and stop**, which logs and says so ("Saved battle 9. Stopped
+  iterating."). Stop on the strip mid-battle says the draft is kept, not
+  logged.
+- Each entry records what differs from the defaults: feel, combo and enemy
+  settings, lab toggles (hitboxes, half speed, HP and cast bars, cancel on
+  whiff, free chaining), move table edits, control modes and rebound
+  buttons. The form shows it in a line ("Changed from defaults: run ×1"),
+  so a skewed battle is visible before saving.
+- Entries record the random battle's options and its budget (M9), so
+  results can be compared like for like.
+
+**Check:** start iterating with run ×1. The form and the entry list it.
+Save and stop logs that battle, and Stop on the strip logs nothing and
+says so.
+
+### M9. Random battle and encounter budget
+
+- Each enemy type gets a weight: Thornback, with ironstance, costs more
+  than Skitter or Hexmoth. Each party size gets a budget. The generator
+  fills the budget with some spread and caps the heavy types, so a lopsided
+  group like 5 against 3 doesn't come up unless asked for. Weights and
+  budgets live in data, set from simulated all-auto rolls so each budget
+  lands in a win-rate band.
+- Quick-bar presets:
+  - **Battle:** the fixed encounter.
+  - **Random battle:** Iterate without the form.
+  - **Iterate:** Random battle plus the form.
+- Random battle options (the Training card and menu; shared with Iterate):
+  - lock the party, or only your character;
+  - lock the enemy group;
+  - party size range;
+  - difficulty: low, normal or high budget;
+  - allow starting surrounded.
+- Reroll and Retry are both on the results panel.
+
+**Check:** over 200 simulated rolls per budget, all-auto win rates stay
+within their bands. A locked party survives rerolls. Iterate entries carry
+the options.
+
+### M10. Moving through a crowd (feel)
+
+- Running passes through enemies, as in free-run Tales battles. Bodies
+  don't block while running, and hits still land. It's a lab toggle, on by
+  default, until it's settled. Walking still pushes.
+- Fewer attacks from behind at once: enemies on the far side of you hold
+  back more while one in front is attacking. This is a cap in data, so being
+  caught between enemies is a problem to get out of, not a loss.
+- Starting positions don't put you between enemies unless "start
+  surrounded" is on.
+
+**Check:** caught between two Thornbacks, running gets you out in under a
+second. In simulated random battles, time spent between two enemies goes
+down, and the win-rate spread per budget narrows.
+
+### M11. Balance from the feedback (after M10's feel)
+
+- **Juggles:** a limit on air combos. Each extra air hit adds gravity or
+  shortens the hitstun, and the target falls out after a set amount. Air
+  weight is set per enemy, so the brawler can't loop a Hexmoth for good.
+- **Thornback ironstance:** how much it absorbs and how often it has it,
+  compared against the other types.
+- **Wren:**
+  - TP costs and TP gain on hit, so she lasts a fight.
+  - Her up base attack becomes an arc shot: a lob that lands on the
+    target's area, not a straight diagonal.
+- **Hit impact:** with enemy HP ×2 each hit counts for less. Weigh hitstop,
+  knockback and damage per hit against HP, and move some of the difficulty
+  from HP into damage and pace.
+- **Healing when the healer is yours:** for now, ordering a heal is a
+  shortcut; check party AI handles an ordered heal well. Items come in M15.
+- **Bake it in:** once settled, bake the enemy and feel multipliers into the
+  data and set them back to 1 (CLAUDE.md).
+
+**Check:** an Iterate batch of at least 10 battles at normal budget
+averages difficulty 4 to 6, with a narrower spread than this batch. No
+infinite juggle is found in Repeat tests against each enemy type.
+
+### M12. Local co-op
+
+- Input per device: the keyboard, each gamepad and touch are separate
+  sources, and a player joins by pressing a button on theirs. Player N
+  plays party slot N, in manual or semi-auto. Other slots stay on the AI.
+- Each player has their own target picking and switching. A player
+  switching can't take a character someone else is playing.
+- The menu pauses for everyone and belongs to whoever opened it.
+- The HUD marks P1 and P2. When a device disconnects, its character goes
+  to auto.
+- The Iterate log records presses per player and device.
+
+**Check:** two DualSense pads move and attack as two characters
+independently, with no shared presses. Unplugging one hands its character
+to the AI mid-fight.
+
+### M13. Party AI strategies
+
+- Aggressive / defensive / support from 3.7, set from the lab panel until M14.
 - Enemy AI polish: reaction delays, guard chance by type.
 
 **Check:** the three strategies look clearly different while you watch a full
 auto fight.
 
-### M9. Battle menu
+### M14. Battle menu
 
-- Pause overlay with Artes, Control and Strategy tabs (Items arrives in M10),
+- Pause overlay with Artes, Control and Strategy tabs (Items arrives in M15),
   keyboard and gamepad navigation, saved settings. The lab-panel stand-ins from
-  M6 and M8 go.
+  M6 and M13 go.
 
 **Check:** reassign Pell's up arte mid-battle and use it on resume; switch
 Ysolde to auto and the party to defensive from the menu, with a gamepad only.
 
-### M10. Items, KO and revive
+### M15. Items, KO and revive
 
 - Three items, shared stock per encounter, item cooldown, item use move with
   interrupt; Items tab in the menu.
@@ -1074,7 +1189,7 @@ Ysolde to auto and the party to defensive from the menu, with a gamepad only.
 **Check:** revive a KO'd ally with a Rousing Bell; an item use interrupted by
 a hit keeps the item.
 
-### M11. MVP pass
+### M16. MVP pass
 
 - Balance pass on one or two encounters (HP, damage, TP, AI timings), all in data.
 - Touch controls for the new buttons; HUD layout check at small widths.
