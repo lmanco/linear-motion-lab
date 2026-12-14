@@ -3,7 +3,7 @@ import type { Battle } from '../battle/battle';
 import type { Fighter } from '../battle/fighter';
 import { reachOf } from '../data/moves';
 import { BACKSTEP_JUMP_GRACE, BODY_GAP, RUN_DOUBLE_TAP, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN } from '../engine/constants';
-import type { Btn, Input } from '../engine/input';
+import type { Btn, HeldInput } from '../engine/input';
 import type { ActionKind, Aim, ControlMode } from '../engine/types';
 import type { Controller } from './intent';
 
@@ -16,7 +16,7 @@ interface Approach {
 }
 
 /**
- * Keyboard, gamepad and touch, through the bindings in Input.
+ * One player's keyboard, gamepad or touch buttons, through the bindings in Input.
  * Manual: everything is yours. Semi-auto: attack, arte and shortcut presses
  * face the target, and from neutral run to it first when it's out of the
  * move's reach; moving, guarding or jumping calls the run off.
@@ -34,7 +34,7 @@ export class HumanController implements Controller {
   /** Running this way (-1 or 1) while the direction stays held; 0: walking. */
   private running = 0;
 
-  constructor(private input: Input, private modeOf: (f: Fighter) => ControlMode) {}
+  constructor(private input: HeldInput, private modeOf: (f: Fighter) => ControlMode) {}
 
   think(b: Battle, f: Fighter): void {
     const i = this.input;

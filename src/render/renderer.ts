@@ -38,13 +38,15 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  /** letterOf gives each party member's control-mode letter for its HUD panel. */
+  /** letterOf gives each party member's control-mode label for its HUD panel. */
   draw(g: Battle, letterOf: (f: Fighter) => string = () => ''): void {
     const cx = this.ctx;
-    // Follow the controlled fighter on stages wider than the screen.
+    // Follow the players' characters (the middle of them) on stages wider than the screen.
     const lo = g.stage.l - CAM_EDGE;
     const hi = g.stage.r + CAM_EDGE - W;
-    const want = hi <= lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, g.controlled.x - W / 2));
+    const xs = players(g).map((f) => f.x);
+    const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : g.controlled.x;
+    const want = hi <= lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, mid - W / 2));
     this.scrollX = this.scrollX === null || g.frame === 0 ? want : this.scrollX + (want - this.scrollX) * 0.15;
     const sx = this.scrollX;
     const z = g.zoom > 0 ? g.zoomOn : null;
@@ -590,15 +592,16 @@ export class Renderer {
     }
   }
 
-  /** The controlled fighter's target chevron, and HP bars over hurt enemies. */
+  /** Each player's target chevron (in their colour), and HP bars over hurt enemies. */
   private drawMarkers(g: Battle): void {
     const cx = this.ctx;
-    const t = g.targetOf(g.controlled);
+    const ps = players(g);
+    const targets = ps.map((p) => g.targetOf(p));
     // With enemy HP bars on (lab setting): bars over hurt enemies, and always the target.
     if (g.opt.enemyHp)
       for (const f of g.fighters) {
         if (f.team !== 'enemy' || !alive(f)) continue;
-        if (f !== t && f.hp >= f.maxHp) continue;
+        if (!targets.includes(f) && f.hp >= f.maxHp) continue;
         const w = 56;
         const y = this.overhead(f) - 14;
         cx.fillStyle = 'rgba(20,17,27,.8)';
@@ -606,25 +609,40 @@ export class Renderer {
         cx.fillStyle = '#f08a5d';
         cx.fillRect(f.x - w / 2, y, w * (f.hp / f.maxHp), 5);
       }
-    if (!t) return;
     if (g.picking) {
-      this.pickBox(t);
+      const t = g.targetOf(g.picking);
+      if (t) this.pickBox(t, PLAYER_COLORS[g.slotOf(g.picking)] ?? PLAYER_COLORS[0]);
       return;
     }
     const bob = Math.sin(g.frame / 8) * 3;
-    // Just over its head, or over its HP bar when those are on.
-    const barred = g.opt.enemyHp && t.team === 'enemy';
-    const y = this.overhead(t) - (barred ? 22 : 14) + bob;
-    cx.fillStyle = '#ffcf5a';
-    cx.strokeStyle = '#14111b';
-    cx.lineWidth = 3;
-    cx.beginPath();
-    cx.moveTo(t.x - 11, y - 10);
-    cx.lineTo(t.x + 11, y - 10);
-    cx.lineTo(t.x, y + 2);
-    cx.closePath();
-    cx.stroke();
-    cx.fill();
+    ps.forEach((_, i) => {
+      const t = targets[i];
+      if (!t) return;
+      // Players on the same target: their chevrons side by side.
+      const same = targets.filter((u) => u === t).length;
+      const k = targets.slice(0, i).filter((u) => u === t).length;
+      const x = t.x + (k - (same - 1) / 2) * 26;
+      // Just over its head, or over its HP bar when those are on.
+      const barred = g.opt.enemyHp && t.team === 'enemy';
+      const y = this.overhead(t) - (barred ? 22 : 14) + bob;
+      cx.fillStyle = PLAYER_COLORS[i];
+      cx.strokeStyle = '#14111b';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(x - 11, y - 10);
+      cx.lineTo(x + 11, y - 10);
+      cx.lineTo(x, y + 2);
+      cx.closePath();
+      cx.stroke();
+      cx.fill();
+      if (g.seats > 1) {
+        cx.font = `700 11px ${FONT}`;
+        cx.textAlign = 'center';
+        cx.lineWidth = 3;
+        cx.strokeText(`P${i + 1}`, x, y - 14);
+        cx.fillText(`P${i + 1}`, x, y - 14);
+      }
+    });
   }
 
   /** The top of a fighter as drawn: its head, or its side when it's down. */
@@ -633,7 +651,7 @@ export class Renderer {
   }
 
   /** Picking a target: corner brackets around it and its name and HP above. */
-  private pickBox(t: Fighter): void {
+  private pickBox(t: Fighter, color: string): void {
     const cx = this.ctx;
     const down = t.st === 'down';
     const w = (down ? t.char.body.h : t.char.body.w) + 28;
@@ -642,7 +660,7 @@ export class Renderer {
     const y0 = t.y - h + 6;
     const c = 14;
     cx.save();
-    cx.strokeStyle = '#ffcf5a';
+    cx.strokeStyle = color;
     cx.lineWidth = 3;
     cx.beginPath();
     for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x0 + w, y0, -1, 1], [x0, y0 + h, 1, -1], [x0 + w, y0 + h, -1, -1]]) {
@@ -748,8 +766,8 @@ export class Renderer {
       cx.fillStyle = 'rgba(20,17,27,.85)';
       this.roundRect(x, y, w, 46, 8);
       cx.fill();
-      if (p === g.controlled) {
-        cx.strokeStyle = '#ffcf5a';
+      if (i < g.seats) {
+        cx.strokeStyle = PLAYER_COLORS[i];
         cx.lineWidth = 2;
         cx.stroke();
       }
@@ -876,4 +894,17 @@ const koAlpha = (f: Fighter): number =>
   f.st !== 'ko' ? 1 : f.team === 'party' ? PARTY_KO_ALPHA : Math.max(0, f.t / KO_FADE);
 
 /** Draw order inside a team: the controlled fighter last, so on top. */
-const rank = (g: Battle, f: Fighter): number => (f === g.controlled ? 1 : 0);
+const rank = (g: Battle, f: Fighter): number => (f === g.controlled ? 2 : g.isPlayer(f) ? 1 : 0);
+
+/** Each player's colour: HUD outline, target chevron and pick box. */
+export const PLAYER_COLORS = ['#ffcf5a', '#5ad1ff', '#ff7ab8', '#8be36b'];
+
+/** The fighters players play, by player. */
+const players = (g: Battle): Fighter[] => {
+  const out: Fighter[] = [];
+  for (let p = 0; p < g.seats; p++) {
+    const f = g.playerFighter(p);
+    if (f) out.push(f);
+  }
+  return out;
+};

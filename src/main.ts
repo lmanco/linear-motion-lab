@@ -5,7 +5,7 @@ import { HoldController } from './control/ai/hold';
 import { EnemyAI } from './control/ai/enemy';
 import { PartyAI } from './control/ai/party';
 import { RepeatController } from './control/ai/repeat';
-import { idleController, type Controller } from './control/intent';
+import type { Controller } from './control/intent';
 import type { Behaviour, EnemyDef } from './data/defs';
 import { ENCOUNTERS } from './data/encounters';
 import { HumanController } from './control/human';
@@ -42,7 +42,10 @@ const sfx = new Sfx(() => opt.mute);
 // your slot (the first) on Semi-auto, the others on Auto.
 const control = loadControl();
 const slotMode = (i: number): ControlMode => control[i] ?? (i <= 0 ? 'semi' : 'auto');
-const human = new HumanController(input, (f) => slotMode(game.slotOf(f)));
+// Each player's controller, made when they first need one (player N plays formation slot N).
+const humans: HumanController[] = [];
+const humanFor = (p: number): HumanController =>
+  (humans[p] ??= new HumanController(input.players[p], (f) => slotMode(game.slotOf(f))));
 
 // The roster: every configured party member whose character exists.
 const roster = partyConfig().filter((s) => CHARACTERS[s.char]);
@@ -121,11 +124,13 @@ const relentless = (be: Behaviour): Behaviour => ({
 const controllerFor = (f: Fighter, b: Battle): Controller => {
   // On Auto, party AI plays the one you control too.
   if (f.team === 'party') {
-    // On Auto party AI plays them, even the one you control. On Manual or
-    // Semi-auto you play the one you control; the others wait for a
-    // controller that isn't there yet.
-    if (slotMode(b.slotOf(f)) === 'auto') return new PartyAI(f.uid);
-    return f === b.controlled ? human : idleController;
+    // Player N plays slot N on Manual or Semi-auto. On Auto party AI plays
+    // it, even a player's. A slot with no player, or whose player's pad is
+    // away, gets party AI too, and its mode stays as it is.
+    const s = b.slotOf(f);
+    if (slotMode(s) === 'auto') return new PartyAI(f.uid);
+    if (s < b.seats && input.players[s]?.present) return humanFor(s);
+    return new PartyAI(f.uid);
   }
   const be = (f.char as EnemyDef).behaviour;
   if (!be) return new HoldController(false);
@@ -161,15 +166,18 @@ function formationChanged(): void {
  * A shortcut (right stick or 1–4): its arte for the character it names. Your
  * own character does it like an arte press; an ally is ordered to do it.
  */
-function useShortcut(k: number): void {
-  // The shortcuts of whoever you're controlling.
-  const sc = loadout.shortcuts[game.controlled.char.id]?.[k];
+function useShortcut(k: number, player: number): void {
+  // The shortcuts of whoever that player controls.
+  const me = game.playerFighter(player);
+  const sc = me && loadout.shortcuts[me.char.id]?.[k];
   if (!sc || !game.acting) return;
   const f = game.fighters.find((p) => p.team === 'party' && p.char.id === sc.char);
   if (!f || f.st === 'ko' || f.dying) return;
   const move = `${sc.char}.${sc.move}`;
-  if (f === game.controlled) human.shortcut(game, f, move);
-  else {
+  if (f === me) {
+    if (slotMode(player) !== 'auto') humanFor(player).shortcut(game, f, move);
+  } else {
+    // Only allies on party AI take orders (not another player's character).
     const c = game.controllerOf(f);
     if (c instanceof PartyAI) c.order(move);
   }
@@ -199,6 +207,8 @@ menu.onClose = () => canvas.focus({ preventScroll: true });
 const menuContext = {
   game,
   menu,
+  // Whoever opened the menu (it's theirs until it closes).
+  player: 0,
   roster: roster.map((s) => ({ def: CHARACTERS[s.char], name: s.name })),
   loadout,
   saveLoadout: () => saveLoadout(loadout),
@@ -344,7 +354,12 @@ const iteratePanel = new IteratePanel(document.getElementById('iter')!, document
         partyHp: Object.fromEntries(game.fighters.filter((f) => f.team === 'party').map((f) => [f.char.id, `${Math.round(f.hp)} / ${f.maxHp}`])),
         enemiesLeft: game.fighters.filter((f) => f.team === 'enemy' && !f.dying && f.st !== 'ko').length,
       },
-      played: { presses: { ...input.usage }, gamepad: input.padUsed, ...deviceInfo() },
+      played: {
+        presses: { ...input.usage },
+        gamepad: input.players[0].padUsed,
+        ...(input.players.length > 1 && { players: input.players.map((p) => ({ presses: { ...p.usage }, gamepad: p.padUsed })) }),
+        ...deviceInfo(),
+      },
       feel: { ...feel },
       lab: { whiff: opt.whiff, freeChain: opt.freeChain, slow: opt.slow },
       moveEdits: loadMoveEdits(),
@@ -422,20 +437,59 @@ const setupPanel = new SetupPanel(document.getElementById('setup')!, {
  * battle and boxes the target, and left / right pick another until it's let go.
  * targetHeld is how long it's been down (ms), or -1 when it's up.
  */
-let targetHeld = -1;
+const targetHeld: number[] = [];
 function updateTargeting(dt: number): void {
-  if (targetHeld < 0) return;
-  if (input.held('target')) {
-    targetHeld += dt;
-    if (!game.picking && targetHeld >= TARGET_HOLD_MS && game.acting) {
-      game.picking = true;
-      sfx.play('target');
+  for (const pl of input.players) {
+    const p = pl.index;
+    if ((targetHeld[p] ?? -1) < 0) continue;
+    const f = game.playerFighter(p);
+    if (!f || !pl.present) {
+      if (f && game.picking === f) game.picking = null;
+      targetHeld[p] = -1;
+      continue;
     }
-    return;
+    if (pl.held('target')) {
+      targetHeld[p] += dt;
+      // One player picks at a time (the battle waits for them).
+      if (!game.picking && targetHeld[p] >= TARGET_HOLD_MS && game.acting) {
+        game.picking = f;
+        sfx.play('target');
+      }
+      continue;
+    }
+    if (!game.picking && game.acting) game.cycleTarget(f);
+    if (game.picking === f) game.picking = null;
+    targetHeld[p] = -1;
   }
-  if (!game.picking && game.acting) game.cycleTarget(game.controlled);
-  game.picking = false;
-  targetHeld = -1;
+}
+
+/** A player joined, came back or went away: their slot gets their controller, or party AI while they're away. */
+input.onPlayers = (p, what) => {
+  game.seats = Math.max(game.seats, input.players.length);
+  if (what === 'join' && slotMode(p) === 'auto') {
+    // A new player plays their slot: on Auto nobody could, so it starts on Semi-auto.
+    while (control.length <= p) control.push(null);
+    control[p] = 'semi';
+    saveControl(control);
+  }
+  if (what === 'away') {
+    targetHeld[p] = -1;
+    if (menu.open && menuContext.player === p) menuContext.player = 0;
+  }
+  const f = game.playerFighter(p);
+  if (f) {
+    if (game.picking === f) game.picking = null;
+    game.reassign(f);
+  }
+  sfx.play('target');
+};
+
+/** The HUD label for a party member: control mode, and with two or more players whose slot it is. */
+function hudLabel(f: Fighter): string {
+  const s = game.slotOf(f);
+  const mode = MODE_LABEL[slotMode(s)];
+  if (game.seats < 2 || s >= game.seats) return mode;
+  return input.players[s]?.present ? `P${s + 1} · ${mode}` : `P${s + 1} away · AI`;
 }
 
 input.onPress = () => sfx.unlock();
@@ -447,21 +501,29 @@ canvas.addEventListener('pointerdown', () => {
 
 /** Turns newly pressed buttons into lab commands or buffered battle actions. */
 function handlePresses(): void {
-  for (const b of input.poll()) {
+  for (const { player, b } of input.poll()) {
     if (iteratePanel.press(b)) continue;
     if (results.press(b)) continue;
+    // The menu belongs to whoever opened it; the others wait.
+    if (menu.open && player !== menuContext.player) continue;
     if (menu.press(b)) continue;
+    const me = game.playerFighter(player);
     if (game.picking) {
-      // Picking a target: left and right move it, everything else waits.
-      if (b === 'left' || b === 'right') game.cycleTarget(game.controlled, b === 'left' ? -1 : 1);
+      // Picking a target: the picker's left and right move it, everything else waits.
+      if (game.picking === me && (b === 'left' || b === 'right')) game.cycleTarget(me, b === 'left' ? -1 : 1);
       else if (b === 'mute') panel.setMute(!opt.mute);
       continue;
     }
     switch (b) {
-      case 'target': targetHeld = 0; break;
-      case 'menu': if (game.acting) menu.show(mainPage(menuContext)); break;
+      case 'target': if (me) targetHeld[player] = 0; break;
+      case 'menu':
+        if (game.acting && me) {
+          menuContext.player = player;
+          menu.show(mainPage(menuContext));
+        }
+        break;
       case 'scUp': case 'scRight': case 'scDown': case 'scLeft':
-        useShortcut(SHORTCUT_DIRS.indexOf(b.slice(2).toLowerCase() as (typeof SHORTCUT_DIRS)[number]));
+        useShortcut(SHORTCUT_DIRS.indexOf(b.slice(2).toLowerCase() as (typeof SHORTCUT_DIRS)[number]), player);
         break;
       case 'pause': setPaused(!paused); break;
       case 'step': if (paused) stepOnce = true; break;
@@ -470,7 +532,7 @@ function handlePresses(): void {
       case 'mute': panel.setMute(!opt.mute); break;
       default:
         // On Auto the AI has the controls (the target button and menu still work).
-        if (slotMode(game.slotOf(game.controlled)) !== 'auto') human.press(game, game.controlled, b);
+        if (me && slotMode(player) !== 'auto') humanFor(player).press(game, me, b);
     }
   }
 }
@@ -512,7 +574,7 @@ function frame(now: number): void {
     game.update();
     stepOnce = false;
   }
-  renderer.draw(game, (f) => MODE_LABEL[slotMode(game.slotOf(f))]);
+  renderer.draw(game, hudLabel);
   panel.readout();
   requestAnimationFrame(frame);
 }

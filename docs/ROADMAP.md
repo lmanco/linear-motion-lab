@@ -1191,21 +1191,41 @@ Done (the Iterate batch check waits for your next batch):
   37 frames. No change needed.
 - Not yet: baking the multipliers into the data, after more play.
 
-### M12. Local co-op
+### M12. Local co-op (done)
 
-- Input per device: the keyboard, each gamepad and touch are separate
-  sources, and a player joins by pressing a button on theirs. Player N
-  plays party slot N, in manual or semi-auto. Other slots stay on the AI.
+- Input per device: each gamepad and touch are separate sources, and a
+  player joins by pressing a button on theirs. The keyboard always belongs
+  to player 1, together with the first gamepad: they never make a second
+  player. Player N plays party slot N, in manual or semi-auto. Other slots
+  stay on the AI.
 - Each player has their own target picking and switching. A player
   switching can't take a character someone else is playing.
 - The menu pauses for everyone and belongs to whoever opened it.
-- The HUD marks P1 and P2. When a device disconnects, its character goes
-  to auto.
+- The HUD marks P1 and P2. When a device disconnects, party AI drives its
+  character until it reconnects, but the slot's control mode (manual or
+  semi-auto) is left as it was: nothing switches it to Auto.
 - The Iterate log records presses per player and device.
 
 **Check:** two DualSense pads move and attack as two characters
 independently, with no shared presses. Unplugging one hands its character
-to the AI mid-fight.
+to the AI mid-fight, with its control mode unchanged, and plugging it back
+in takes it back. With one pad, the keyboard and the pad both play
+player 1.
+
+Done (the check on real DualSense pads waits for you; tested with simulated
+pads in the browser):
+- Two pads: the first pressed is player 1 with the keyboard; the second
+  joins as player 2 and its slot goes from Auto to Semi-auto. Holding right
+  on pad 2 set only slot 2's intent; attacks from pad 1, pad 2 and the
+  keyboard each went to their own character.
+- Unplugging pad 2: party AI took slot 2, its mode stayed Semi-auto, and the
+  HUD read "P2 away · AI". A pad pressing next took player 2's place back.
+- The menu opened by player 2 ignored the keyboard. Its Switch page showed
+  player 1's character disabled, and switching moved player 2's new
+  character into slot 2.
+- Slots on Manual or Semi-auto with no player now get party AI instead of
+  standing idle.
+- Touch buttons are player 1's, like the keyboard.
 
 ### M13. Party AI strategies
 

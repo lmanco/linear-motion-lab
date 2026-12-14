@@ -37,7 +37,7 @@ function startMove(b: Battle, f: Fighter, m: Move, face?: -1 | 1): void {
 /** Tries to perform a buffered action. Returns true when the action is used up. */
 export function tryAct(b: Battle, f: Fighter, a: Action): boolean {
   const neutral = (f.st === 'free' || f.st === 'guard') && !f.air;
-  const mine = f === b.controlled;
+  const mine = b.isPlayer(f);
   if (a.act === 'jump') {
     if (!neutral) return false;
     f.st = 'free';

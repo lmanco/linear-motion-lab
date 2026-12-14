@@ -79,8 +79,10 @@ export interface FeedbackEntry extends FeedbackDraft {
 export interface Played {
   /** Battle-button presses per device during the battle (keyboard, gamepad, touch buttons). */
   presses: { keyboard: number; gamepad: number; touch: number };
-  /** The gamepad used, as the browser names it ('' if none). */
+  /** Player 1's gamepad, as the browser names it ('' if none). */
   gamepad: string;
+  /** With two or more players: each player's presses (player 1 first) and gamepad. presses is all of them together. */
+  players?: { presses: { keyboard: number; gamepad: number; touch: number }; gamepad: string }[];
   /** A guess from the browser: phone, tablet or desktop. */
   device: 'phone' | 'tablet' | 'desktop';
   touchScreen: boolean;
@@ -113,7 +115,8 @@ export function deviceInfo(): Pick<Played, 'device' | 'touchScreen' | 'browser' 
 export function playedWith(p: Played): string {
   const names: Record<keyof Played['presses'], string> = { keyboard: 'keyboard', gamepad: p.gamepad ? `gamepad (${p.gamepad.replace(/\s*\(.*$/, '')})` : 'gamepad', touch: 'touch buttons' };
   const used = (Object.keys(p.presses) as (keyof Played['presses'])[]).filter((k) => p.presses[k] > 0).sort((a, b) => p.presses[b] - p.presses[a]);
-  return used.length ? used.map((k) => names[k]).join(' and ') : 'nothing pressed (watched)';
+  const what = used.length ? used.map((k) => names[k]).join(' and ') : 'nothing pressed (watched)';
+  return p.players ? `${what}, ${p.players.length} players` : what;
 }
 
 const KEY = 'lml-feedback';

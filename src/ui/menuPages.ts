@@ -17,6 +17,8 @@ import type { BattleMenu, MenuItem, MenuPage } from './menu';
 export interface MenuContext {
   game: Battle;
   menu: BattleMenu;
+  /** The player who opened the menu (0 is player 1): Switch acts for them. */
+  player: number;
   /** Party members that can be set up (all configured ones, even in training), with display names. */
   roster: { def: CharacterDef; name: string }[];
   loadout: Loadout;
@@ -73,13 +75,15 @@ function switchPage(c: MenuContext): MenuPage {
   return {
     title: 'Switch character',
     items: () => {
+      const me = g.playerFighter(c.player) ?? g.controlled;
       return g.fighters.filter((f) => f.team === 'party').map((f): MenuItem => ({
         label: f.name,
-        current: f === g.controlled,
-        disabled: !alive(f),
-        detail: !alive(f) ? 'KO' : f === g.controlled ? 'Controlling' : `${Math.ceil(f.hp)} HP`,
+        current: f === me,
+        // Another player's character can't be taken.
+        disabled: !alive(f) || (f !== me && g.isPlayer(f)),
+        detail: !alive(f) ? 'KO' : f === me ? 'Controlling' : g.isPlayer(f) ? `Player ${g.slotOf(f) + 1}` : `${Math.ceil(f.hp)} HP`,
         run: () => {
-          if (f !== g.controlled && g.switchTo(f)) c.formationChanged();
+          if (f !== me && g.switchTo(f, me)) c.formationChanged();
           c.menu.close();
         },
       }));

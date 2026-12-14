@@ -45,16 +45,22 @@ export type ControllerFactory = (f: Fighter, b: Battle) => Controller;
 /** All battle state, advanced one 60 fps frame per update(). */
 export class Battle {
   fighters: Fighter[] = [];
-  /** The party member the player drives. */
+  /** The party member player 1 drives (the first formation slot; the camera and frame meter follow it). */
   controlled!: Fighter;
+  /**
+   * Formation slots held by players: player N plays slot N, so slots below
+   * this are players' (main sets it as players join). A player whose device
+   * is away keeps the slot.
+   */
+  seats = 1;
   private controllers = new Map<number, Controller>();
   /** Frames simulated, not counting hitstop. */
   frame = 0;
   /** Battle-wide hitstop frames left (arcane hits): everything freezes. Other hits freeze only the fighters involved (Fighter.stop). */
   stop = 0;
   phase: Phase = 'fight';
-  /** The player is holding the target button to pick a target: the battle waits (main skips updates) and the target is boxed. */
-  picking = false;
+  /** The fighter whose player is holding the target button to pick a target: the battle waits (main skips updates) and that target is boxed. */
+  picking: Fighter | null = null;
   /** Frames left in the intro or the victory / defeat beat. */
   phaseT = 0;
   /** Totals for the results screen. */
@@ -110,6 +116,7 @@ export class Battle {
       }),
     ];
     this.controlled = this.fighters[0];
+    this.picking = null;
     // Enemies face the party, from whichever side they start.
     for (const f of this.fighters) if (f.team === 'enemy') f.face = f.x < this.controlled.x ? 1 : -1;
     this.applyLoadout();
@@ -283,45 +290,34 @@ export class Battle {
     this.controllers.set(f.uid, c);
   }
 
-  /**
-   * Hands control to the next living party member after the current one (or
-   * to \`to\`), giving both fresh controllers; the camera and frame meter
-   * follow the new one. Returns false if nobody else can take over.
-   */
-  private switchControl(to?: Fighter): boolean {
-    const party = this.fighters.filter((f) => f.team === 'party');
-    const i = party.indexOf(this.controlled);
-    const next = to ?? [...party.slice(i + 1), ...party.slice(0, i)].find(alive);
-    if (!next || next === this.controlled || !alive(next)) return false;
-    const old = this.controlled;
-    this.controlled = next;
-    for (const f of [old, next]) {
-      f.buffer = null;
-      f.intent = idleIntent();
-      this.assign(f);
-    }
-    this.meter.length = 0;
-    this.sfx.play('target');
-    return true;
-  }
-
   /** The controller driving a fighter right now. */
   controllerOf(f: Fighter): Controller | undefined {
     return this.controllers.get(f.uid);
   }
 
+  /** The fighter player p plays (in formation slot p), if there is one. */
+  playerFighter(p: number): Fighter | undefined {
+    return p < this.seats ? this.fighters.filter((f) => f.team === 'party')[p] : undefined;
+  }
+
+  /** Whether a player plays f (its slot is a player's). */
+  isPlayer(f: Fighter): boolean {
+    const s = this.slotOf(f);
+    return s >= 0 && s < this.seats;
+  }
+
   /**
-   * Switches control to \`to\` (from the menu), or to the next living member
-   * if none is given. They trade places in the formation,
-   * so the one you control stays in the first slot: in the HUD, on a retry,
-   * and for the slot's control mode.
+   * The player in \`from\`'s slot (player 1 by default) switches to \`to\`, or
+   * to the next living member no player has, giving both fresh controllers.
+   * They trade places in the formation, so each player stays in their own
+   * slot: in the HUD, on a retry, and for the slot's control mode. Returns
+   * false if nobody can take over (another player's character can't be taken).
    */
-  switchTo(to?: Fighter): boolean {
-    const from = this.controlled;
+  switchTo(to?: Fighter, from: Fighter = this.controlled): boolean {
     const party = this.fighters.filter((f) => f.team === 'party');
     const k = party.indexOf(from);
-    to ??= [...party.slice(k + 1), ...party.slice(0, k)].find(alive);
-    if (!to || to === from || !alive(to)) return false;
+    to ??= [...party.slice(k + 1), ...party.slice(0, k)].find((f) => alive(f) && !this.isPlayer(f));
+    if (!to || to === from || !alive(to) || this.isPlayer(to)) return false;
     // Swap places first: control modes go with the formation slot, so the
     // controllers handed out next see who is in which slot now.
     const i = this.fighters.indexOf(from);
@@ -334,7 +330,18 @@ export class Battle {
       // Starting spots stay with the slot: only who stands in it changes.
       [p[a], p[c]] = [{ ...p[c], x: p[a].x }, { ...p[a], x: p[c].x }];
     }
-    return this.switchControl(to);
+    if (from === this.controlled) {
+      this.controlled = to;
+      this.meter.length = 0;
+    }
+    if (this.picking === from) this.picking = null;
+    for (const f of [from, to]) {
+      f.buffer = null;
+      f.intent = idleIntent();
+      this.assign(f);
+    }
+    this.sfx.play('target');
+    return true;
   }
 
   /** f's place in the formation (0 is the first party slot), or -1 if it isn't in the party. */

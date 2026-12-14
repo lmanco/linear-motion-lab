@@ -46,7 +46,7 @@ export function strike(
   b: Battle, att: Fighter, def: Fighter, m: Move, dir: number, fin: [number, number] | null,
   hx: number, hy: number, confirms: boolean, freeze = true,
 ): void {
-  const seen = att === b.controlled || def === b.controlled;
+  const seen = b.isPlayer(att) || b.isPlayer(def);
   const guarding = !def.air && (def.st === 'guard' || def.st === 'blk') && def.face === -dir;
   if (confirms) att.conf = true;
   def.hitBy = att.uid;

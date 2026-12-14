@@ -235,7 +235,7 @@ export class Panel {
   private padReadout(): void {
     const info = this.input.padInfo();
     const st = info
-      ? `${info.id.replace(/\s*\(.*?Vendor.*$/i, '') || 'Gamepad'}${info.connected > 1 ? ` (pad ${info.index + 1} of ${info.connected})` : ''}`
+      ? `${info.id.replace(/\s*\(.*?Vendor.*$/i, '') || 'Gamepad'}${info.connected > 1 ? ` (pad ${info.index + 1} of ${info.connected}, player ${info.player + 1})` : ''}`
       : 'No gamepad yet. Connect one and press any button.';
     const held = info ? info.held.map(padName).join(' ') || '—' : '—';
     const axes = info ? `${(info.axes[0] ?? 0).toFixed(2)}, ${(info.axes[1] ?? 0).toFixed(2)}` : '—';
