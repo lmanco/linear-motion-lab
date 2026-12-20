@@ -1269,6 +1269,18 @@ Done (numbers in docs/BALANCE.md):
 **Check:** reassign Pell's up arte mid-battle and use it on resume; switch
 Ysolde to auto and the party to defensive from the menu, with a gamepad only.
 
+Started (the menu pages, saving and pad navigation were already in from M6
+and M13):
+- The first page is a row of icons about two-thirds up the arena, with no
+  panel behind it, in the
+  usual order for this kind of battle menu: Artes, Equipment, Strategy,
+  Items, Switch. The selected icon grows, with its name above it.
+  Equipment and Items show dimmed with "Not yet" until they exist.
+- Training and Lab settings sit apart at the right under a "Lab" caption,
+  since they're lab tools, not part of a game's menu.
+- No Close entry: arte (or Esc) closes, with a hint in the bottom-right
+  corner. Left and right wrap round the bar; up and down do nothing.
+
 ### M15. Items, KO and revive
 
 - Three items, shared stock per encounter, item cooldown, item use move with

@@ -46,17 +46,26 @@ export interface MenuContext {
 const DIR_LABEL: Record<Dir, string> = { n: 'Neutral', up: '↑', down: '↓', side: '← / →' };
 const SC_LABEL = { up: '↑', right: '→', down: '↓', left: '←' } as const;
 
-/** The battle menu's first page. */
+/**
+ * The battle menu's first page: a bar of icons, in the order a battle menu
+ * of this kind usually has them (Equipment and Items aren't built yet, so
+ * they're shown dimmed and do nothing). Training and Lab settings are lab
+ * tools, not part of a game's menu, so they sit apart at the right.
+ */
 export function mainPage(c: MenuContext): MenuPage {
+  // Shown dimmed with "Not yet" under them; picking one does nothing.
+  const soon = { off: true, detail: 'Not yet', run: () => {} };
   return {
     title: 'Menu',
+    bar: true,
     items: () => [
-      { label: 'Switch character', run: () => c.menu.push(switchPage(c)) },
-      { label: 'Artes', detail: 'Control mode, strategy, slots, shortcuts', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
-      { label: 'Strategy', detail: 'How the AI plays each member', run: () => c.menu.push(strategyPage(c)) },
-      { label: 'Training', detail: 'Who fights, rules', run: () => c.menu.push(trainingPage(c)) },
-      { label: 'Lab settings', detail: 'Hitboxes, cancels, feel', run: () => c.menu.push(labPage(c)) },
-      { label: 'Close', run: () => c.menu.close() },
+      { label: 'Artes', icon: 'artes', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
+      { label: 'Equipment', icon: 'equipment', ...soon },
+      { label: 'Strategy', icon: 'strategy', run: () => c.menu.push(strategyPage(c)) },
+      { label: 'Items', icon: 'items', ...soon },
+      { label: 'Switch', icon: 'switch', run: () => c.menu.push(switchPage(c)) },
+      { label: 'Training', icon: 'training', apart: 'Lab', run: () => c.menu.push(trainingPage(c)) },
+      { label: 'Lab settings', icon: 'lab', run: () => c.menu.push(labPage(c)) },
     ],
   };
 }
