@@ -1310,7 +1310,8 @@ Not scheduled yet; noted so the earlier milestones leave room for them.
   stat boosts, items thrown at enemies. Party AI uses them too, and
   strategy covers when it does.
 - **Equipment:** a weapon, armour and accessories per character, changing
-  the battle stats. Draft 2 keeps battle stats apart from base stats for
+  the battle stats. Move speed can be one of them (boots, buffs and
+  slows), on top of the walk and run defaults. Draft 2 keeps battle stats apart from base stats for
   this. Accessories with effects, such as ailment resistance, TP gain and
   guard damage, are part of it.
 - **Weakness and resistance:** elements on artes and spells, and per-enemy

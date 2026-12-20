@@ -233,7 +233,7 @@ const FEEL_KEY = 'lml-feel';
  * `v`) kept every value, so one of these there means "never moved": it's
  * dropped and the current default applies.
  */
-const PAST_FEEL_DEFAULTS: Partial<Record<keyof Feel, number[]>> = { enemyHp: [2], enemyDmg: [1.3] };
+const PAST_FEEL_DEFAULTS: Partial<Record<keyof Feel, number[]>> = { enemyHp: [2], enemyDmg: [1.3], walk: [1], run: [2] };
 const FEEL_VERSION = 2;
 
 export function loadFeel(): void {

@@ -32,6 +32,28 @@ out.
 
 ## Global defaults and rules
 
+### 2026-12-20 · Walk ×1 → ×0.75, run ×2 → ×1.5 (of walk) · lab
+- `feel.walk` default ×1 → ×0.75 and `feel.run` ×2 → ×1.5 of walk, for
+  everyone (party and enemies). Walking is 25% slower; running is 1.125×
+  the data's walk speed instead of 2× (44% slower). Party walking goes from
+  3.4-4.2 to 2.6-3.2 px a frame, running from 6.8-8.4 to 3.8-4.7.
+- **Why:** "The default move speeds are definitely a bit fast". Tried
+  ×0.85 first; set ×0.75 and ×1.5 in play: "it feels kinda more realistic
+  to me when thinking about how things would look with full animations"
+  (2026-12-20). Stats, equipment and buffs can change move speed later.
+- **Evidence:** 18 all-auto fights each (seeds 1-6, the three M13 groups,
+  default feel otherwise):
+
+  | Walk, run | Party of 4 | Party of 2 |
+  |---|---|---|
+  | ×1, ×2 | 18/18 won, 14.1 s, 16% HP lost | 12/18, 19.2 s, 75% |
+  | ×0.85, ×2 | 18/18, 14.4 s, 13% | 10/18, 18.9 s, 71% |
+  | ×0.75, ×1.5 | 18/18, 14.9 s, 13% | 11/18, 21.7 s, 75% |
+
+  Little change in outcome; random battle budgets left as they are.
+- Saved settings: old full saves that still had walk ×1 or run ×2 get the
+  new defaults (`PAST_FEEL_DEFAULTS`); values you moved stay as set.
+
 ### 2026-12-13 · Enemy HP and damage defaults (M11) · lab
 - Enemy HP ×2 → ×1.5. Enemy damage ×1.3 → ×1.4. Pace stays ×1.3.
 - **Why:** hit impact was rated "Too light" in entries 6 and 7 (build

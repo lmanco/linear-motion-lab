@@ -51,7 +51,7 @@ export const COMBO_RULES: readonly (keyof Feel)[] = ['guardDmg', 'wallPush', 'co
 export const ENEMY_SETTINGS: readonly (keyof Feel)[] = ['enemyHp', 'enemyDmg', 'enemyPace'];
 
 export const DEFAULT_FEEL: Readonly<Feel> = {
-  pose: 1, speed: 1, knock: 1, launch: 1, gravity: 1, walk: 1, run: 2, cast: 1,
+  pose: 1, speed: 1, knock: 1, launch: 1, gravity: 1, walk: 0.75, run: 1.5, cast: 1,
   guardDmg: 0.25, wallPush: 1, comboMemory: 20, wakeInv: 20, pause: 15, airTime: 150,
   // Tougher than the data by default. HP ×2 made each hit count for too little
   // ("too light" in play), so some of it moved into damage: HP ×1.5, damage ×1.4.
