@@ -31,6 +31,10 @@ export class Renderer {
   private camY = 300;
   /** Horizontal scroll: the left edge of the view in arena pixels. */
   private scrollX: number | null = null;
+  /** The shake offset, and the battle tick it was rolled on: it holds still while the battle waits (menu, target pick, pause). */
+  private shakeAt = -1;
+  private shakeX = 0;
+  private shakeY = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.width = W * SCALE;
@@ -59,8 +63,13 @@ export class Renderer {
     cx.fillRect(0, 0, W, H);
 
     cx.save();
-    const sh = g.shake > 0.4 ? g.shake : 0;
-    cx.translate((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+    if (g.ticks !== this.shakeAt) {
+      this.shakeAt = g.ticks;
+      const sh = g.shake > 0.4 ? g.shake : 0;
+      this.shakeX = (Math.random() - 0.5) * sh * 2;
+      this.shakeY = (Math.random() - 0.5) * sh * 2;
+    }
+    cx.translate(this.shakeX, this.shakeY);
     cx.translate(-sx, 0);
     cx.translate(this.camX, this.camY);
     cx.scale(this.camZ, this.camZ);

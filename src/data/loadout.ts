@@ -1,3 +1,4 @@
+import type { Strategy } from '../engine/types';
 import type { CharacterDef, Dir, DirSlots } from './defs';
 import type { Move } from './moves';
 
@@ -27,7 +28,12 @@ export interface Loadout {
   shortcuts: Record<string, (Shortcut | null)[]>;
   /** Artes party AI won't use for this character. */
   off: Record<string, string[]>;
+  /** How party AI plays this character (when it does). */
+  strategy: Record<string, Strategy>;
 }
+
+export const STRATEGY_LIST: readonly Strategy[] = ['aggressive', 'defensive', 'support'];
+export const STRATEGY_LABEL: Record<Strategy, string> = { aggressive: 'Aggressive', defensive: 'Defensive', support: 'Support' };
 
 export const DIRS: readonly Dir[] = ['n', 'up', 'down', 'side'];
 
@@ -39,12 +45,13 @@ export const defaultArteSet = (def: CharacterDef): ArteSet => ({ ...def.slots.ar
 
 /** Defaults: each character's own arte slots, shortcut up on their own arcane, every arte on for party AI. */
 export function defaultLoadout(party: CharacterDef[]): Loadout {
-  const out: Loadout = { artes: {}, shortcuts: {}, off: {} };
+  const out: Loadout = { artes: {}, shortcuts: {}, off: {}, strategy: {} };
   for (const d of party) {
     out.artes[d.id] = defaultArteSet(d);
     const arcane = artesOf(d).find((m) => m.tier === 2);
     out.shortcuts[d.id] = [arcane ? { char: d.id, move: arcane.id } : null, null, null, null];
     out.off[d.id] = [];
+    out.strategy[d.id] = 'aggressive';
   }
   return out;
 }
@@ -56,7 +63,7 @@ export function defaultLoadout(party: CharacterDef[]): Loadout {
 export function mergeLoadout(saved: unknown, party: CharacterDef[]): Loadout {
   const out = defaultLoadout(party);
   if (!saved || typeof saved !== 'object') return out;
-  const s = saved as { artes?: Record<string, Record<string, unknown>>; shortcuts?: Record<string, unknown>; off?: Record<string, unknown> };
+  const s = saved as { artes?: Record<string, Record<string, unknown>>; shortcuts?: Record<string, unknown>; off?: Record<string, unknown>; strategy?: Record<string, unknown> };
   const byId = new Map(party.map((d) => [d.id, d]));
   const isArte = (def: CharacterDef, id: unknown): id is string => typeof id === 'string' && artesOf(def).some((m) => m.id === id);
   for (const def of party) {
@@ -77,6 +84,8 @@ export function mergeLoadout(saved: unknown, party: CharacterDef[]): Loadout {
       });
     const off = s.off?.[def.id];
     if (Array.isArray(off)) out.off[def.id] = off.filter((id) => isArte(def, id));
+    const st = s.strategy?.[def.id];
+    if (STRATEGY_LIST.includes(st as Strategy)) out.strategy[def.id] = st as Strategy;
   }
   return out;
 }

@@ -70,6 +70,8 @@ export class Battle {
   /** Alternates during the slow-motion beat: odd calls are skipped. */
   private slowTick = 0;
   shake = 0;
+  /** update() calls, hitstop and the slow beat included: the renderer re-rolls the shake only when this moves. */
+  ticks = 0;
   /** Arcane camera zoom frames left, and who it zooms on. */
   zoom = 0;
   zoomOn: Fighter | null = null;
@@ -405,6 +407,7 @@ export class Battle {
   }
 
   update(): void {
+    this.ticks++;
     if (this.phase === 'results') {
       this.updateEffects();
       return;

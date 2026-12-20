@@ -1,3 +1,5 @@
+import type { Strategy } from './types';
+
 /** Arena size in logical pixels. The canvas is drawn at 2x for sharpness. */
 export const W = 960;
 export const H = 540;
@@ -51,6 +53,8 @@ export const KO_FADE = 40;
 /** TP every party member gets back when an enemy is defeated (battle mode). */
 export const TP_ON_KILL = 5;
 /** Enemies chase whoever hurt them most within this many frames, switching only for a clear lead. */
+/** Enemy reactions vary by this share either way, rolled per attack seen (the same every time felt robotic). */
+export const REACTION_SPREAD = 0.25;
 export const AGGRO_WINDOW = 180;
 export const AGGRO_SWITCH = 1.25;
 /** The training room's stage edges. */
@@ -97,11 +101,6 @@ export const SEMI_REACH_MARGIN = 24;
  */
 export const PARTY_AI = {
   reaction: 14,
-  guardChance: 0.15,
-  rest: [20, 45] as [number, number],
-  chain: [2, 4] as [number, number],
-  arteChance: 0.85,
-  arcaneChance: 0.5,
   reachMargin: 16,
   /** Ranged characters back off only with this much stage behind them. */
   keepRoom: 60,
@@ -111,10 +110,43 @@ export const PARTY_AI = {
    * turning around every frame at the keep line.
    */
   keepHold: 80,
-  /** Casters: no spell with an enemy closer than this; heal an ally below this HP ratio; chance to cast instead of closing in. */
+  /** Casters: no spell with an enemy closer than this. */
   castSafe: 150,
-  healBelow: 0.55,
-  spellChance: 0.5,
+  /** Defensive: a target this far past its reach, in recovery, ends the rest (a punish). */
+  punishRange: 60,
+};
+
+/** What each party AI strategy changes. Aggressive is how party AI played before strategies. */
+export interface StrategyTuning {
+  /** Chance to guard an attack seen coming. */
+  guardChance: number;
+  /** Chance, when guarding, to backstep out instead. */
+  backstep: number;
+  /** Frames between combos. */
+  rest: [number, number];
+  /** Base hits per combo. */
+  chain: [number, number];
+  /** Chance a combo ends in an arte, and in the arcane after that. */
+  arteChance: number;
+  arcaneChance: number;
+  /** Share of max TP kept back: artes and non-heal spells only when this much is left after paying. */
+  tpReserve: number;
+  /** Between combos, stand this far outside its base reach from the target (backing off to it); 0 stays in. */
+  standoff: number;
+  /** Starts a combo only when the target isn't attacking, and goes in early when it's in recovery nearby. */
+  punish: boolean;
+  /** Heal an ally below this HP ratio; chance a lull goes to a spell. */
+  healBelow: number;
+  spellChance: number;
+}
+
+export const STRATEGIES: Record<Strategy, StrategyTuning> = {
+  // Close in to the leader's target, chain into artes and arcanes, guard rarely, spend freely.
+  aggressive: { guardChance: 0.15, backstep: 0, rest: [20, 45], chain: [2, 4], arteChance: 0.85, arcaneChance: 0.5, tpReserve: 0, standoff: 0, punish: false, healBelow: 0.55, spellChance: 0.5 },
+  // Wait at the edge of reach for an opening, guard and backstep, keep a TP reserve; goes after whoever attacks it.
+  defensive: { guardChance: 0.6, backstep: 0.25, rest: [45, 80], chain: [1, 3], arteChance: 0.6, arcaneChance: 0.15, tpReserve: 0.35, standoff: 70, punish: true, healBelow: 0.55, spellChance: 0.35 },
+  // Stay back, heal early and often, save TP for heals; attacks the enemy nearest the weakest ally, briefly.
+  support: { guardChance: 0.4, backstep: 0.4, rest: [100, 160], chain: [1, 2], arteChance: 0.35, arcaneChance: 0, tpReserve: 0.5, standoff: 260, punish: true, healBelow: 0.75, spellChance: 0.8 },
 };
 /**
  * An air arte used on the ground: a straight-up hop at this fraction of the

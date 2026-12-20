@@ -3,7 +3,7 @@ import type { Fighter } from '../../battle/fighter';
 import { artesOf } from '../../data/loadout';
 import { nextOf, phaseOf, reachOf, usableIn, type Move } from '../../data/moves';
 import { alive } from '../../battle/fighter';
-import { PARTY_AI, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN, PARTY_RUN_FROM } from '../../engine/constants';
+import { PARTY_AI, SEMI_APPROACH_FRAMES, SEMI_REACH_MARGIN, PARTY_RUN_FROM, STRATEGIES, type StrategyTuning } from '../../engine/constants';
 import type { Controller } from '../intent';
 
 /** The combo this AI means to land: base presses, then maybe an arte, then maybe an arcane (namespaced ids). */
@@ -14,11 +14,14 @@ interface ComboPlan {
 }
 
 /**
- * A party member you aren't controlling, playing the aggressive strategy:
- * go after the leader's target, close in to base-attack range, chain base
- * attacks, cancel into an arte and sometimes the arcane, then catch its
- * breath. Guards rarely. Goes through the same buffer, cancel rules and TP
- * costs as the player.
+ * A party member you aren't controlling, played by its strategy
+ * (`loadout.strategy`, STRATEGIES): pick a target, close in to base-attack
+ * range, chain base attacks, cancel into an arte and sometimes the arcane,
+ * then catch its breath. Aggressive goes after the leader's target and
+ * guards rarely; defensive waits at the edge of its reach for an opening,
+ * guards and backsteps, and keeps a TP reserve; support stays back, heals
+ * early and saves TP for it. Goes through the same buffer, cancel rules and
+ * TP costs as the player.
  */
 export class PartyAI implements Controller {
   private rest: number;
@@ -31,14 +34,16 @@ export class PartyAI implements Controller {
   private threat = '';
   private threatSeen = 0;
   private guarding = false;
-  /** Rolled once per rest: below PARTY_AI.spellChance, this lull goes to a spell (heals don't wait for it). */
+  /** This threat gets a backstep instead of a guard (rolled with it). */
+  private stepping = false;
+  /** Rolled once per rest: below the strategy's spellChance, this lull goes to a spell (heals don't wait for it). */
   private castRoll = 0;
   /** An arte the player ordered from a shortcut (namespaced id), and frames left to get it out. */
   private ordered: { move: string; t: number } | null = null;
 
   constructor(seed: number) {
     // Stagger the first attack so allies don't move in lockstep.
-    this.rest = (seed * 7) % PARTY_AI.rest[1];
+    this.rest = (seed * 7) % STRATEGIES.aggressive.rest[1];
   }
 
   /** A shortcut ordered this arte: do it as soon as it can (closing in first if it's out of reach). */
@@ -57,13 +62,19 @@ export class PartyAI implements Controller {
   /** Ranged: backing off from a close enemy (see think). */
   private backing = false;
 
+  /** This character's strategy tuning, as set now (it can change mid-fight). */
+  private tune(b: Battle, f: Fighter): StrategyTuning {
+    return STRATEGIES[b.loadout.strategy?.[f.char.id] ?? 'aggressive'];
+  }
+
   think(b: Battle, f: Fighter): void {
     const it = f.intent;
     it.h = 0;
     it.v = 0;
     it.guard = false;
     it.run = false;
-    const t = this.targetFor(b, f);
+    const st = this.tune(b, f);
+    const t = this.targetFor(b, f, st);
     if (!t) {
       it.face = 0;
       return;
@@ -80,15 +91,24 @@ export class PartyAI implements Controller {
     }
     if (f.st !== 'free' && f.st !== 'guard') return;
 
-    // Guard, rarely, an attack seen coming after the reaction time.
+    // Guard (by the strategy's chance) an attack seen coming after the reaction time, or backstep out of it.
     const key = this.threatKey(b, f);
     if (key !== this.threat) {
       this.threat = key;
       this.threatSeen = f.clock;
       this.guarding = false;
-      if (key) this.guarding = b.rng.next() < PARTY_AI.guardChance;
+      this.stepping = false;
+      if (key) {
+        this.guarding = b.rng.next() < st.guardChance;
+        this.stepping = this.guarding && b.rng.next() < st.backstep;
+      }
     }
     if (key && this.guarding && f.clock - this.threatSeen >= PARTY_AI.reaction) {
+      if (this.stepping && !f.air && f.st === 'free') {
+        this.stepping = false;
+        b.queue(f, 'back', null, toward);
+        return;
+      }
       it.guard = true;
       return;
     }
@@ -97,7 +117,7 @@ export class PartyAI implements Controller {
     if (f.mid !== this.restedAfter) {
       this.restedAfter = f.mid;
       this.plan = null;
-      const [lo, hi] = PARTY_AI.rest;
+      const [lo, hi] = st.rest;
       this.rest = lo + Math.floor(b.rng.next() * (hi - lo + 1));
       this.castRoll = b.rng.next();
     }
@@ -116,15 +136,32 @@ export class PartyAI implements Controller {
     }
     this.backing = false;
     const reach = this.baseReach(b, f);
-    // A caster heals whoever needs it, and casts from range, but not with an attack coming or an enemy close.
-    if (this.rest <= 0 && !key) {
-      const spell = this.spellFor(b, f, dist);
+    // A caster heals whoever needs it (support: without waiting out its rest), and casts from range, but not with an attack coming or an enemy close.
+    if ((this.rest <= 0 || st.healBelow > STRATEGIES.aggressive.healBelow) && !key) {
+      const spell = this.spellFor(b, f, dist, st, this.rest > 0);
       if (spell) {
         this.plan = null;
         b.queue(f, 'arte', null, toward, spell);
         return;
       }
     }
+    // Defensive and support: an enemy in recovery close by is an opening, so the rest ends.
+    if (st.punish && this.rest > 0 && t.st === 'move' && t.mv && phaseOf(t.mv, t.mf) === 'r' && dist <= reach + PARTY_AI.punishRange) this.rest = 0;
+    // Between combos, hold off at the strategy's distance (backing off to it while there's room).
+    if (st.standoff && this.rest > 0) {
+      const want = reach + st.standoff;
+      const back = f.x - toward * PARTY_AI.keepRoom;
+      // Support runs back out (it's leaving, not spacing).
+      if (dist < want - 20 && back > b.stage.l && back < b.stage.r) {
+        it.h = -toward;
+        it.run = st === STRATEGIES.support && dist < want - 120;
+      }
+      else if (dist > want + 40) it.h = toward;
+      this.rest--;
+      return;
+    }
+    // Defensive and support don't walk into an attack: they wait it out.
+    if (st.punish && key) return;
     if (dist > reach) {
       // Runs in from afar, walks the last bit.
       it.h = toward;
@@ -135,7 +172,7 @@ export class PartyAI implements Controller {
       this.rest--;
       return;
     }
-    this.plan = this.makePlan(b, f, dist);
+    this.plan = this.makePlan(b, f, dist, st);
     this.basePressed = 1;
     b.queue(f, 'atk', null, toward);
   }
@@ -185,15 +222,20 @@ export class PartyAI implements Controller {
     if (m.tier === 0 && this.basePressed < p.base && next && reachOf(b.moves[next]) >= dist) {
       this.basePressed++;
       b.queue(f, 'atk', null, toward);
-    } else if (m.tier === 0 && p.arte && f.tp >= b.moves[p.arte].tp) {
+    } else if (m.tier === 0 && p.arte && this.affords(b, f, b.moves[p.arte])) {
       b.queue(f, 'arte', null, toward, p.arte);
-    } else if (m.tier <= 1 && p.arc && f.tp >= b.moves[p.arc].tp) {
+    } else if (m.tier <= 1 && p.arc && this.affords(b, f, b.moves[p.arc])) {
       b.queue(f, 'arte', null, toward, p.arc);
     }
   }
 
-  private makePlan(b: Battle, f: Fighter, dist: number): ComboPlan {
-    const [lo, hi] = PARTY_AI.chain;
+  /** Enough TP for m, keeping the strategy's reserve back. */
+  private affords(b: Battle, f: Fighter, m: Move): boolean {
+    return f.tp - m.tp >= this.tune(b, f).tpReserve * f.char.stats.tp;
+  }
+
+  private makePlan(b: Battle, f: Fighter, dist: number, st: StrategyTuning): ComboPlan {
+    const [lo, hi] = st.chain;
     const base = lo + Math.floor(b.rng.next() * (hi - lo + 1));
     // Party AI isn't bound to your arte slots: any of the character's ground
     // artes that aren't switched off, and that still reach after the base hits
@@ -204,7 +246,7 @@ export class PartyAI implements Controller {
     const ids = (tier: number) => usable.filter((a) => a.tier === tier && reachOf(a) >= dist + 20).map((a) => `${f.char.id}.${a.id}`);
     const pickOne = (list: string[], chance: number) =>
       list.length && b.rng.next() < chance ? list[Math.floor(b.rng.next() * list.length)] : undefined;
-    return { base, arte: pickOne(ids(1), PARTY_AI.arteChance), arc: pickOne(ids(2), PARTY_AI.arcaneChance) };
+    return { base, arte: pickOne(ids(1), st.arteChance), arc: pickOne(ids(2), st.arcaneChance) };
   }
 
   /**
@@ -213,7 +255,7 @@ export class PartyAI implements Controller {
    * otherwise, sometimes, a damage spell that reaches the target or a buff
    * nobody has yet.
    */
-  private spellFor(b: Battle, f: Fighter, dist: number): string | undefined {
+  private spellFor(b: Battle, f: Fighter, dist: number, st: StrategyTuning, healOnly: boolean): string | undefined {
     const off = b.loadout.off[f.char.id] ?? [];
     const spells = artesOf(f.char).filter((a) => a.cast && !off.includes(a.id) && usableIn(a, false) && f.tp >= a.tp);
     if (!spells.length) return undefined;
@@ -221,17 +263,19 @@ export class PartyAI implements Controller {
     if (near) return undefined;
     const id = (m: Move) => `${f.char.id}.${m.id}`;
     const allies = b.fighters.filter((a) => a.team === f.team && alive(a));
-    const low = allies.filter((a) => a.hp / a.maxHp < PARTY_AI.healBelow);
+    const low = allies.filter((a) => a.hp / a.maxHp < st.healBelow);
     const heals = spells.filter((s) => s.effect?.action === 'heal');
     if (low.length && heals.length) {
       // Several hurt: an area heal if there is one.
       const area = heals.find((h) => h.effect!.shape === 'area');
       return id(low.length > 1 && area ? area : heals[0]);
     }
-    if (this.castRoll >= PARTY_AI.spellChance) return undefined;
+    if (healOnly || this.castRoll >= st.spellChance) return undefined;
     const usable = spells.filter((s) => {
       const e = s.effect;
       if (e?.action === 'heal') return false;
+      // Heals don't keep a reserve; everything else does.
+      if (!this.affords(b, f, s)) return false;
       if (e?.action === 'buff') return !allies.some((a) => a.buffs.some((x) => x.stat === e.buff!.stat));
       return reachOf(s) >= dist;
     });
@@ -244,10 +288,28 @@ export class PartyAI implements Controller {
     return id ? reachOf(b.moves[id]) - PARTY_AI.reachMargin : 80;
   }
 
-  /** Aggressive: the leader's target, else the nearest enemy. */
-  private targetFor(b: Battle, f: Fighter): Fighter | undefined {
-    const lead = b.controlled;
-    return (lead !== f ? b.targetOf(lead) : undefined) ?? b.nearestOpponent(f);
+  /**
+   * Aggressive: the leader's target. Defensive: the nearest enemy going after
+   * it. Support: the enemy nearest the weakest ally. Else the nearest enemy.
+   */
+  private targetFor(b: Battle, f: Fighter, st: StrategyTuning): Fighter | undefined {
+    const foes = b.opponents(f).filter(alive);
+    const nearestTo = (x: number, list: Fighter[]) =>
+      list.reduce<Fighter | undefined>((best, o) => (!best || Math.abs(o.x - x) < Math.abs(best.x - x) ? o : best), undefined);
+    if (st === STRATEGIES.defensive) {
+      const after = foes.filter((o) => o.target === f.uid);
+      if (after.length) return nearestTo(f.x, after);
+    } else if (st === STRATEGIES.support) {
+      const allies = b.fighters.filter((a) => a.team === f.team && alive(a));
+      const weakest = allies.reduce((w, a) => (a.hp / a.maxHp < w.hp / w.maxHp ? a : w), f);
+      const near = nearestTo(weakest.x, foes);
+      if (near) return near;
+    } else {
+      const lead = b.controlled;
+      const t = lead !== f ? b.targetOf(lead) : undefined;
+      if (t) return t;
+    }
+    return b.nearestOpponent(f);
   }
 
   /** An attack coming at f right now (startup or active, facing it, in reach), as a key; '' if none. */

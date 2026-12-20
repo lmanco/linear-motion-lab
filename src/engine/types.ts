@@ -113,6 +113,8 @@ export interface Action {
 /** How the player's character is driven: full control, or attacks that face and run to the target. Auto comes with party AI. */
 /** How the character you control is driven: by you, by you with run-in and auto-facing, or by party AI. */
 export type ControlMode = 'manual' | 'semi' | 'auto';
+/** How party AI plays a character (per character, in the loadout). */
+export type Strategy = 'aggressive' | 'defensive' | 'support';
 
 /** One cell of the frame meter. */
 /** Frame meter: idle, startup, cast (k), active, recovery, cancel window, invulnerable, hitstun, guard. */

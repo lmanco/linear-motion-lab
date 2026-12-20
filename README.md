@@ -25,6 +25,7 @@ All art is placeholder shapes and all sounds are synthesized in code, so there a
 - Hitstop per fighter: only the attacker and defender freeze, except for arcane artes
 - Lab tools: frame meter, hitbox overlay, half speed, pause and frame step, live move-data editing saved in the browser
 - Keyboard, gamepad and touch controls, all rebindable
+- Party AI strategy per character, from the battle menu (Strategy, or each member's Artes page): aggressive (closes in and spends freely), defensive (waits for openings, guards and backsteps, keeps TP back) or support (stays back, heals early, saves TP for heals). Whole party sets everyone at once.
 - Local co-op, up to four players: the keyboard, touch buttons and the first gamepad are player 1; another gamepad joins as player 2 (then 3, 4) by pressing any button. Player N plays party slot N, with their own targeting, shortcuts and Switch (another player's character can't be taken). A slot on Auto changes to Semi-auto when its player joins. The menu pauses everyone and only its opener drives it. The HUD outlines each player's character in their colour, marked P1, P2. If a player's gamepad disconnects, party AI plays their character, with the slot's control mode left as it was, until a gamepad presses a button again and takes the empty place back. The Iterate log records each player's presses and gamepad.
 
 ## Controls

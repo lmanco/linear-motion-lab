@@ -2,7 +2,7 @@ import type { Battle } from '../../battle/battle';
 import type { Fighter } from '../../battle/fighter';
 import type { Behaviour, Dir } from '../../data/defs';
 import { nextOf, phaseOf, reachOf, usableIn } from '../../data/moves';
-import { AGGRO_SWITCH, AGGRO_WINDOW } from '../../engine/constants';
+import { AGGRO_SWITCH, AGGRO_WINDOW, REACTION_SPREAD } from '../../engine/constants';
 import { feel } from '../../engine/feel';
 import type { Aim } from '../../engine/types';
 import type { Controller } from '../intent';
@@ -25,6 +25,8 @@ export class EnemyAI implements Controller {
   private threatSeen = 0;
   private guardRolled = false;
   private guarding = false;
+  /** Frames this threat takes to react to: the type's reaction, give or take REACTION_SPREAD, rolled per threat. */
+  private react = 0;
   /** Move instance whose chain was already rolled. */
   private chainRolled = -1;
   /** Last move instance seen finishing, to rest after each attack. */
@@ -79,8 +81,9 @@ export class EnemyAI implements Controller {
       this.threatSeen = f.clock;
       this.guardRolled = false;
       this.guarding = false;
+      this.react = this.be.reaction * (1 - REACTION_SPREAD + b.rng.next() * 2 * REACTION_SPREAD);
     }
-    if (key && !this.guardRolled && (stuck || justFree || f.clock - this.threatSeen >= this.be.reaction / feel.enemyPace)) {
+    if (key && !this.guardRolled && (stuck || justFree || f.clock - this.threatSeen >= this.react / feel.enemyPace)) {
       this.guardRolled = true;
       this.guarding = b.rng.next() < this.be.guardChance;
     }

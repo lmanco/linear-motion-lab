@@ -2,7 +2,7 @@ import { DIFFICULTY_LABEL, LOCK_LABEL, type RandomOptions } from '../data/random
 import type { Battle } from '../battle/battle';
 import { alive } from '../battle/fighter';
 import type { CharacterDef, Dir } from '../data/defs';
-import { artesOf, DIRS, SHORTCUT_DIRS, type Loadout } from '../data/loadout';
+import { artesOf, DIRS, SHORTCUT_DIRS, STRATEGY_LABEL, STRATEGY_LIST, type Loadout } from '../data/loadout';
 import type { Move } from '../data/moves';
 import {
   enemy, enemySummary, ENEMY_MODE_LABEL, ENEMY_MODES, MAX_ENEMIES, REPEAT_EVERY, repeatMoves, RULE_LABEL, setInParty, STAGE_LABEL,
@@ -52,7 +52,8 @@ export function mainPage(c: MenuContext): MenuPage {
     title: 'Menu',
     items: () => [
       { label: 'Switch character', run: () => c.menu.push(switchPage(c)) },
-      { label: 'Artes', detail: 'Control mode, slots, shortcuts', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
+      { label: 'Artes', detail: 'Control mode, strategy, slots, shortcuts', run: () => c.menu.push(whosePage(c, 'Artes', (i) => c.menu.push(artesPage(c, i)))) },
+      { label: 'Strategy', detail: 'How the AI plays each member', run: () => c.menu.push(strategyPage(c)) },
       { label: 'Training', detail: 'Who fights, rules', run: () => c.menu.push(trainingPage(c)) },
       { label: 'Lab settings', detail: 'Hitboxes, cancels, feel', run: () => c.menu.push(labPage(c)) },
       { label: 'Close', run: () => c.menu.close() },
@@ -102,6 +103,39 @@ function whosePage(c: MenuContext, title: string, then: (i: number) => void): Me
 export const MODE_LABEL: Record<ControlMode, string> = { manual: 'Manual', semi: 'Semi-auto', auto: 'Auto' };
 const MODES: ControlMode[] = ['manual', 'semi', 'auto'];
 
+/** A member's strategy as a setting: left / right (or attack) cycles it. */
+function strategyItem(c: MenuContext, id: string, label: string): MenuItem {
+  const change = (d: -1 | 1) => {
+    c.loadout.strategy[id] = step(STRATEGY_LIST, c.loadout.strategy[id], d);
+    c.saveLoadout();
+  };
+  return { label, detail: STRATEGY_LABEL[c.loadout.strategy[id]], adjust: change, run: () => (change(1), c.menu.refresh()) };
+}
+
+/**
+ * Strategy: how party AI plays each member (whenever it does: on Auto, or
+ * with no player in the slot). "Whole party" sets everyone at once.
+ */
+function strategyPage(c: MenuContext): MenuPage {
+  return {
+    title: 'Strategy',
+    items: () => {
+      const ids = c.roster.map((r) => r.def.id);
+      const first = c.loadout.strategy[ids[0]];
+      const same = ids.every((id) => c.loadout.strategy[id] === first);
+      const all = (d: -1 | 1) => {
+        const v = step(STRATEGY_LIST, first, same ? d : 0);
+        for (const id of ids) c.loadout.strategy[id] = v;
+        c.saveLoadout();
+      };
+      return [
+        { label: 'Whole party', detail: same ? STRATEGY_LABEL[first] : 'Mixed', adjust: all, run: () => (all(1), c.menu.refresh()) },
+        ...c.roster.map((r, k) => ({ ...strategyItem(c, r.def.id, r.name), section: k === 0 ? 'Each member' : undefined })),
+      ];
+    },
+  };
+}
+
 /**
  * One member's artes. Their control mode is at the top (attack cycles it). On
  * Manual or Semi-auto you set the arte directions and shortcuts; on Auto it
@@ -122,6 +156,7 @@ function artesPage(c: MenuContext, i: number): MenuPage {
           c.menu.refresh();
         },
       };
+      const strategy = strategyItem(c, def.id, 'Strategy (AI)');
       if (mode === 'auto') {
         const off = c.loadout.off[def.id];
         const grid = artesOf(def).map((m, k): MenuItem => {
@@ -140,7 +175,7 @@ function artesPage(c: MenuContext, i: number): MenuPage {
             },
           };
         });
-        return [control, ...grid];
+        return [control, strategy, ...grid];
       }
       const set = c.loadout.artes[def.id];
       const scs = c.loadout.shortcuts[def.id];
@@ -179,7 +214,7 @@ function artesPage(c: MenuContext, i: number): MenuPage {
             ),
         };
       });
-      return [control, ...slots, ...shortcuts];
+      return [control, strategy, ...slots, ...shortcuts];
     },
   };
 }

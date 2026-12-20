@@ -457,7 +457,7 @@ hints and the party **strategy**:
 - Heals trigger when an ally is under 50 % HP (support) or 30 % (others).
 - AI targets: the leader's target for aggressive, the enemy attacking it for
   defensive, the enemy nearest the weakest ally for support.
-- Strategy is party-wide for the MVP, per-character later if wanted.
+- Strategy is per character (M13), with a whole-party setting in the menu.
 
 ### 3.8 Enemies
 
@@ -1227,13 +1227,38 @@ pads in the browser):
   standing idle.
 - Touch buttons are player 1's, like the keyboard.
 
-### M13. Party AI strategies
+### M13. Party AI strategies (done)
 
-- Aggressive / defensive / support from 3.7, set from the lab panel until M14.
+- Aggressive / defensive / support from 3.7, set per character (saved
+  with the loadout) on that character's Artes page in the battle menu,
+  next to control mode. Each character can be set differently.
+- A way to set everyone's strategy at once, for example a "Whole party" item
+  on the menu. Whether that becomes a battle shortcut is still open.
 - Enemy AI polish: reaction delays, guard chance by type.
 
 **Check:** the three strategies look clearly different while you watch a full
-auto fight.
+auto fight, and two characters set to different strategies in the same fight
+each behave by their own.
+
+Done (numbers in docs/BALANCE.md):
+- `loadout.strategy` per character (default aggressive, which plays exactly
+  as party AI did before), tuned by `STRATEGIES` in constants.ts. The menu
+  has a Strategy page (Whole party, then each member) and a Strategy item on
+  each Artes page; changes apply mid-fight.
+- Defensive: waits at the edge of its reach, goes in on an enemy's recovery,
+  doesn't walk into an attack, guards 60% and backsteps out of a quarter of
+  those, keeps 35% TP back, targets whoever is after it.
+- Support: runs back out between combos, rests longer, heals from 75% HP
+  without waiting out its rest, keeps half its TP for heals, targets the
+  enemy nearest the weakest ally.
+- 12 all-auto fights each (four seeds, three groups): with the whole party
+  on one strategy, members guarded 0-3% of the time on aggressive against
+  11-15% on defensive, with 0 backsteps against 45. In a mixed party,
+  aggressive Aldren stood 90 px from the nearest enemy and guarded 1%,
+  defensive Pell 123 px and 15% with 11 backsteps, and support Ysolde
+  398 px back with 20 heals.
+- Enemy AI: reaction delays and guard chance per type were already in the
+  data (M7). Each reaction now varies by ±25%, rolled per attack seen.
 
 ### M14. Battle menu
 

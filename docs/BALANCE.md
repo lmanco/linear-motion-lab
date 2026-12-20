@@ -96,6 +96,53 @@ out.
 - **Evidence:** the training reference combo was unchanged (8 hits, 385
   damage).
 
+### 2026-12-19 · Enemy reaction spread (M13) · data
+- Enemy reactions vary by ±25% (`REACTION_SPREAD`), rolled per attack
+  seen. Before, every enemy of a type reacted after exactly its `reaction`
+  frames (Thornback 16, Skitter 10, Hexmoth 14, before pace).
+- **Why:** the roadmap's enemy AI polish (M13): the same delay every time
+  is predictable to the frame.
+- **Evidence:** none separately; the averages are unchanged.
+
+---
+
+## Party AI strategies
+
+### 2026-12-19 · Strategies (M13) · data
+- Each character has a strategy (`loadout.strategy`, default aggressive,
+  which is party AI exactly as before). Tuning (`STRATEGIES`):
+
+  | | Aggressive | Defensive | Support |
+  |---|---|---|---|
+  | Guard chance | 0.15 | 0.6 | 0.4 |
+  | Backstep instead (of guards) | 0 | 0.25 | 0.4 |
+  | Rest between combos (frames) | 20-45 | 45-80 | 100-160 |
+  | Base hits per combo | 2-4 | 1-3 | 1-2 |
+  | Arte / arcane chance | 0.85 / 0.5 | 0.6 / 0.15 | 0.35 / 0 |
+  | TP kept back (share of max) | 0 | 0.35 | 0.5 (not for heals) |
+  | Stands off between combos (px past reach) | 0 | 70 | 260 (runs) |
+  | Waits out attacks, punishes recovery | no | yes | yes |
+  | Heals allies below | 55% | 55% | 75%, without waiting |
+  | Spell chance in a lull | 0.5 | 0.35 | 0.8 |
+  | Target | leader's | whoever is after it | nearest the weakest ally |
+
+- **Why:** M13; the user asked for strategy per character.
+- **Evidence:** 12 all-auto fights per setup (seeds 1-4; groups Thornback
+  + 2 Skitters, 2 Hexmoths + 2 Skitters, Thornback + Hexmoth + 2 Skitters;
+  default feel), measuring each member's distance to the nearest enemy and
+  share of frames guarding:
+
+  | Whole party on | Won | Time | Party HP lost | Guarding | Backsteps |
+  |---|---|---|---|---|---|
+  | Aggressive | 12/12 | 13.9 s | 13% | 0-3% | 0 |
+  | Defensive | 10/12 | 27.5 s | 31% | 11-15% | 45 |
+  | Support | 4/12 | 28.5 s | 72% | 6-8% | 66 |
+
+  A whole party on support loses: nobody holds the enemies, so they chase
+  the back line. Mixed (Aldren and Wren aggressive, Pell defensive, Ysolde
+  support): 12/12, 17.3 s, 4% HP lost. Aldren 90 px from the nearest enemy,
+  guarding 1%; Pell 123 px, 15%, 11 backsteps; Ysolde 398 px, 20 heals.
+
 ---
 
 ## Random battles
